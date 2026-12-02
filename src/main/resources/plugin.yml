@@ -1,0 +1,17 @@
+name: ThoXayNPC
+version: 1.0.0
+main: com.thoxay.ThoXayPlugin
+api-version: '1.21'
+authors: [ThoXay]
+description: Plugin NPC Tho Xay tu dong xay dung cong trinh doc lap
+
+commands:
+  thoxay:
+    description: Dieu khien NPC Tho Xay
+    usage: /thoxay <build|list|stop> [ten_mau]
+    permission: thoxay.use
+
+permissions:
+  thoxay.use:
+    description: Cho phep goi NPC Tho Xay
+    default: op
