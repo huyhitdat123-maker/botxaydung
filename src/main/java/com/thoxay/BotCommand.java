@@ -69,22 +69,26 @@ public class BotCommand implements CommandExecutor, TabCompleter {
 
             case "dao", "mine" -> {
                 if (args.length < 2) {
-                    player.sendMessage(Component.text("Dùng: /bot dao <go|da|cat> [so_luong]", NamedTextColor.YELLOW));
+                    player.sendMessage(Component.text("Dùng: /bot dao <kc|sat|nether|luc_bao|vang|than|dong|da_do|ngoc_luu_ly|thach_anh|hac_dien_thach|go|da|cat> [so_luong|full]", NamedTextColor.YELLOW));
                     return true;
                 }
-                int amount = 32;
+                int amount = 64;
                 if (args.length >= 3) {
-                    try {
-                        amount = Math.min(256, Math.max(1, Integer.parseInt(args[2])));
-                    } catch (NumberFormatException ignored) {
+                    if (args[2].equalsIgnoreCase("full") || args[2].equalsIgnoreCase("day")) {
+                        amount = 3456; // Đầy trọn 54 ô rương đôi (54 x 64)
+                    } else {
+                        try {
+                            amount = Math.min(3456, Math.max(1, Integer.parseInt(args[2])));
+                        } catch (NumberFormatException ignored) {
+                        }
                     }
                 }
-                switch (args[1].toLowerCase()) {
-                    case "go" -> botManager.startGatherOnlyTask(player, Material.OAK_LOG, amount);
-                    case "da" -> botManager.startGatherOnlyTask(player, Material.COBBLESTONE, amount);
-                    case "cat" -> botManager.startGatherOnlyTask(player, Material.SAND, amount);
-                    default -> player.sendMessage(Component.text("Nguyên liệu hỗ trợ: go, da, cat", NamedTextColor.RED));
+                Material targetMat = parseResourceAlias(args[1].toLowerCase());
+                if (targetMat == null) {
+                    player.sendMessage(Component.text("Quặng hỗ trợ: kc, sat, nether, luc_bao, vang, than, dong, da_do, ngoc_luu_ly, thach_anh, hac_dien_thach, go, da, cat", NamedTextColor.RED));
+                    return true;
                 }
+                botManager.startGatherOnlyTask(player, targetMat, amount);
             }
 
             case "tui", "inv", "kho" -> botManager.openBotStorage(player);
@@ -95,31 +99,52 @@ public class BotCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private Material parseResourceAlias(String key) {
+        return switch (key) {
+            case "kc", "kim_cuong", "kimcuong", "diamond" -> Material.DIAMOND;
+            case "sat", "iron" -> Material.IRON_INGOT;
+            case "nether", "netherite", "manh_vo" -> Material.NETHERITE_INGOT;
+            case "co_dai", "ancient_debris" -> Material.ANCIENT_DEBRIS;
+            case "luc_bao", "lucbao", "emerald" -> Material.EMERALD;
+            case "vang", "gold" -> Material.GOLD_INGOT;
+            case "than", "coal" -> Material.COAL;
+            case "dong", "copper" -> Material.COPPER_INGOT;
+            case "da_do", "dado", "redstone" -> Material.REDSTONE;
+            case "ngoc_luu_ly", "luu_ly", "lapis" -> Material.LAPIS_LAZULI;
+            case "thach_anh", "quartz" -> Material.QUARTZ;
+            case "hac_dien_thach", "obsidian" -> Material.OBSIDIAN;
+            case "go", "wood", "log" -> Material.OAK_LOG;
+            case "da", "stone", "cobble" -> Material.COBBLESTONE;
+            case "cat", "sand" -> Material.SAND;
+            default -> null;
+        };
+    }
+
     private void sendHelp(Player player) {
-        player.sendMessage(Component.text("=== LỆNH THỢ XÂY AI (/bot) ===", NamedTextColor.GOLD));
-        player.sendMessage(Component.text("/bot goi", NamedTextColor.AQUA).append(Component.text(" - Triệu hồi NPC Thợ Xây", NamedTextColor.GRAY)));
-        player.sendMessage(Component.text("/bot farm <lua|mia|quai>", NamedTextColor.AQUA).append(Component.text(" - Tự kiếm đồ & xây farm tự động", NamedTextColor.GRAY)));
-        player.sendMessage(Component.text("/bot nha <co_ban|biet_thu|hien_dai|lau_dai|cao|shiba|cam_trai>", NamedTextColor.AQUA).append(Component.text(" - Xây nhà & công trình", NamedTextColor.GRAY)));
-        player.sendMessage(Component.text("/bot dao <go|da|cat> [số]", NamedTextColor.AQUA).append(Component.text(" - Sai bot đi farm nguyên liệu", NamedTextColor.GRAY)));
-        player.sendMessage(Component.text("/bot tui | /bot dung | /bot duoi", NamedTextColor.AQUA).append(Component.text(" - Mở kho / Dừng / Cho nghỉ", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("=== LỆNH THỢ XÂY AI 2.0 (/bot) ===", NamedTextColor.GOLD));
+        player.sendMessage(Component.text("/bot goi", NamedTextColor.AQUA).append(Component.text(" - Triệu hồi NPC Thợ Xây (Rương đôi 54 ô)", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot nha <co_ban|biet_thu|hien_dai|lau_dai|cao|shiba|cam_trai>", NamedTextColor.AQUA).append(Component.text(" - Xây nhà ngay lập tức", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot farm <lua|mia|quai>", NamedTextColor.AQUA).append(Component.text(" - Xây farm tự động ngay lập tức", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot dao <kc|sat|nether|luc_bao|vang|...> [số|full]", NamedTextColor.AQUA).append(Component.text(" - Đào quặng tới đầy rương đôi", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot tui | /bot dung | /bot duoi", NamedTextColor.AQUA).append(Component.text(" - Mở rương đôi / Dừng / Cho nghỉ", NamedTextColor.GRAY)));
     }
 
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String alias, @NotNull String[] args) {
         if (args.length == 1) {
-            return List.of("goi", "farm", "nha", "dao", "tui", "dung", "duoi");
+            return List.of("goi", "nha", "farm", "dao", "tui", "dung", "duoi");
         }
         if (args.length == 2) {
             return switch (args[0].toLowerCase()) {
                 case "farm" -> List.of("lua", "mia", "quai");
                 case "nha" -> List.of("co_ban", "biet_thu", "hien_dai", "lau_dai", "cao", "shiba", "cam_trai");
-                case "dao" -> List.of("go", "da", "cat");
+                case "dao" -> List.of("kc", "sat", "nether", "luc_bao", "vang", "than", "dong", "da_do", "ngoc_luu_ly", "thach_anh", "hac_dien_thach", "go", "da", "cat");
                 default -> List.of();
             };
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("dao")) {
-            return List.of("16", "32", "64", "128");
+            return List.of("64", "256", "512", "1728", "full");
         }
         return List.of();
     }

@@ -17,7 +17,6 @@ import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -43,7 +42,8 @@ public class BotManager implements Listener {
         public Location buildOrigin;
         public int buildStepIndex = 0;
 
-        public final Map<Material, Integer> gatherTargets = new LinkedHashMap<>();
+        public Material gatherItem;
+        public int gatherRemaining = 0;
         public Location currentResourceBlock;
         public int stuckTicks = 0;
         public Location lastLocation;
@@ -51,7 +51,12 @@ public class BotManager implements Listener {
         public BuilderSession(UUID ownerUuid, Villager npc) {
             this.ownerUuid = ownerUuid;
             this.npc = npc;
-            this.storage = Bukkit.createInventory(null, 27, Component.text("Kho Nguyên Liệu Của Thợ Xây", NamedTextColor.DARK_GREEN, TextDecoration.BOLD));
+            // Rương đôi 54 ô (6 hàng x 9 cột)
+            this.storage = Bukkit.createInventory(
+                    null,
+                    54,
+                    Component.text("Rương Đôi Của Thợ Xây (54 Ô)", NamedTextColor.DARK_GREEN, TextDecoration.BOLD)
+            );
             this.lastLocation = npc.getLocation().clone();
         }
     }
@@ -93,7 +98,7 @@ public class BotManager implements Listener {
         npc.setCustomNameVisible(true);
 
         if (npc.getEquipment() != null) {
-            npc.getEquipment().setItemInMainHand(new ItemStack(Material.IRON_PICKAXE));
+            npc.getEquipment().setItemInMainHand(new ItemStack(Material.NETHERITE_PICKAXE));
         }
 
         BuilderSession session = new BuilderSession(owner.getUniqueId(), npc);
@@ -101,10 +106,11 @@ public class BotManager implements Listener {
 
         owner.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, spawnLoc.add(0, 1, 0), 20, 0.5, 0.5, 0.5, 0.1);
         owner.playSound(owner.getLocation(), Sound.ENTITY_VILLAGER_YES, 1.0f, 1.1f);
-        owner.sendMessage(Component.text("✔ Đã triệu hồi Thợ Xây AI! Chuột phải vào bot để mở kho đồ.", NamedTextColor.GREEN));
+        owner.sendMessage(Component.text("✔ Đã triệu hồi Thợ Xây AI (Rương đôi 54 ô)! Chuột phải vào bot để mở túi.", NamedTextColor.GREEN));
         return session;
     }
 
+    // Xây luôn không cần kiếm nguyên liệu
     public void startBuildTask(Player owner, String blueprintId) {
         BlueprintManager.Blueprint bp = blueprintManager.getBlueprint(blueprintId);
         if (bp == null) {
@@ -120,39 +126,29 @@ public class BotManager implements Listener {
         session.activeBlueprint = bp;
         session.buildOrigin = owner.getLocation().getBlock().getLocation();
         session.buildStepIndex = 0;
-        session.gatherTargets.clear();
+        session.gatherItem = null;
+        session.gatherRemaining = 0;
         session.currentResourceBlock = null;
         session.stuckTicks = 0;
+        session.state = BotState.BUILDING;
 
-        for (Map.Entry<Material, Integer> entry : bp.rawRequirements.entrySet()) {
-            Material reqMat = entry.getKey();
-            int needed = entry.getValue();
-            int have = countMaterialInStorage(session.storage, reqMat);
-            if (have < needed) {
-                session.gatherTargets.put(reqMat, needed - have);
-            }
-        }
-
-        if (session.gatherTargets.isEmpty()) {
-            session.state = BotState.BUILDING;
-            owner.sendMessage(Component.text("⚒ Đã đủ nguyên liệu trong kho! Bot bắt đầu xây: " + bp.displayName, NamedTextColor.AQUA));
-        } else {
-            session.state = BotState.GATHERING;
-            owner.sendMessage(Component.text("⛏ Bot bắt đầu đi kiếm nguyên liệu để xây: " + bp.displayName, NamedTextColor.YELLOW));
-        }
+        owner.sendMessage(Component.text("🏗 Bot bắt đầu xây ngay lập tức: " + bp.displayName + " (miễn phí nguyên liệu)!", NamedTextColor.AQUA, TextDecoration.BOLD));
     }
 
-    public void startGatherOnlyTask(Player owner, Material mat, int amount) {
+    // Sai bot đi đào quặng / tài nguyên (hỗ trợ số lượng lớn tới 3456 = đầy rương đôi)
+    public void startGatherOnlyTask(Player owner, Material rewardMat, int amount) {
         BuilderSession session = getSession(owner.getUniqueId());
         if (session == null) {
             session = summonBot(owner);
         }
         session.activeBlueprint = null;
-        session.gatherTargets.clear();
-        session.gatherTargets.put(mat, amount);
+        session.gatherItem = rewardMat;
+        session.gatherRemaining = amount;
         session.currentResourceBlock = null;
+        session.stuckTicks = 0;
         session.state = BotState.GATHERING;
-        owner.sendMessage(Component.text("⛏ Bot bắt đầu đi khai thác " + amount + " " + formatMatName(mat) + "!", NamedTextColor.YELLOW));
+
+        owner.sendMessage(Component.text("⛏ Bot bắt đầu đi đào " + amount + " " + formatMatName(rewardMat) + "!", NamedTextColor.YELLOW, TextDecoration.BOLD));
     }
 
     public void stopTask(Player owner) {
@@ -163,7 +159,8 @@ public class BotManager implements Listener {
         }
         session.state = BotState.IDLE;
         session.activeBlueprint = null;
-        session.gatherTargets.clear();
+        session.gatherItem = null;
+        session.gatherRemaining = 0;
         session.currentResourceBlock = null;
         session.npc.getPathfinder().stopPathfinding();
         session.npc.customName(Component.text("⚒ Thợ Xây AI [" + owner.getName() + "] (Rảnh)", NamedTextColor.GOLD));
@@ -205,15 +202,14 @@ public class BotManager implements Listener {
         new BukkitRunnable() {
             @Override
             public void run() {
-               var it = sessions.entrySet().iterator();
-                while (it.hasNext()) {
-                    var entry = it.next();
-                    BuilderSession session = entry.getValue();
-                    Player owner = Bukkit.getPlayer(entry.getKey());
+                for (UUID ownerId : new ArrayList<>(sessions.keySet())) {
+                    BuilderSession session = sessions.get(ownerId);
+                    if (session == null) continue;
 
+                    Player owner = Bukkit.getPlayer(ownerId);
                     if (!session.npc.isValid() || session.npc.isDead() || owner == null || !owner.isOnline()) {
                         if (session.npc.isValid()) session.npc.remove();
-                        it.remove();
+                        sessions.remove(ownerId);
                         continue;
                     }
 
@@ -224,51 +220,51 @@ public class BotManager implements Listener {
                     }
                 }
             }
-        }.runTaskTimer(plugin, 10L, 4L);
+        }.runTaskTimer(plugin, 10L, 3L);
     }
 
     private void tickGathering(BuilderSession session, Player owner) {
-        session.gatherTargets.entrySet().removeIf(e -> e.getValue() <= 0);
-
-        if (session.gatherTargets.isEmpty()) {
-            if (session.activeBlueprint != null) {
-                session.state = BotState.BUILDING;
-                session.buildStepIndex = 0;
-                session.npc.getWorld().playSound(session.npc.getLocation(), Sound.BLOCK_ANVIL_USE, 0.8f, 1.3f);
-                owner.sendMessage(Component.text("✔ Bot đã kiếm đủ nguyên liệu! Chuyển sang giai đoạn xây dựng...", NamedTextColor.GREEN, TextDecoration.BOLD));
-            } else {
-                session.state = BotState.IDLE;
-                session.npc.customName(Component.text("⚒ Thợ Xây AI [" + owner.getName() + "] (Xong)", NamedTextColor.GREEN));
-                owner.sendMessage(Component.text("✔ Bot đã khai thác xong nguyên liệu! Bấm /bot tui để lấy đồ.", NamedTextColor.GREEN));
-            }
+        if (session.gatherItem == null || session.gatherRemaining <= 0) {
+            finishGathering(session, owner, "✔ Bot đã đào xong toàn bộ tài nguyên! Bấm /bot tui để lấy đồ.");
             return;
         }
 
-        Map.Entry<Material, Integer> currentNeed = session.gatherTargets.entrySet().iterator().next();
-        Material targetMat = currentNeed.getKey();
-        int remaining = currentNeed.getValue();
+        if (isStorageFull(session.storage, session.gatherItem)) {
+            finishGathering(session, owner, "⚠ Rương đôi 54 ô của bot đã đầy! Bấm /bot tui để lấy bớt đồ.");
+            return;
+        }
 
-        equipToolFor(session.npc, targetMat);
-        session.npc.customName(Component.text("⛏ Đang kiếm: " + formatMatName(targetMat) + " (còn " + remaining + ")", NamedTextColor.YELLOW));
+        Material rewardMat = session.gatherItem;
+        equipToolFor(session.npc, rewardMat);
+        session.npc.customName(Component.text("⛏ Đang đào " + formatMatName(rewardMat) + " (còn " + session.gatherRemaining + ")", NamedTextColor.YELLOW));
 
+        // Kiểm tra block quặng mục tiêu hiện tại
         if (session.currentResourceBlock != null) {
             Block b = session.currentResourceBlock.getBlock();
-            if (!matchesResource(b.getType(), targetMat)) {
+            if (!matchesOreBlock(b.getType(), rewardMat)) {
                 session.currentResourceBlock = null;
                 session.stuckTicks = 0;
             }
         }
 
+        // Quét tìm quặng thật trong lòng đất (từ đáy thế giới Y=-64 lên tới mặt đất, bán kính 32 block)
         if (session.currentResourceBlock == null) {
-            Block found = findNearestResourceBlock(session.npc.getLocation(), targetMat, 48);
+            Block found = findNearestOreBlock(session.npc.getLocation(), rewardMat, 32);
             if (found == null) {
-                owner.sendActionBar(Component.text("⚠ Không thấy " + formatMatName(targetMat) + " quanh đây, bot tự thu thập bổ sung...", NamedTextColor.GOLD));
-                session.stuckTicks++;
-                if (session.stuckTicks >= 4) {
-                    session.stuckTicks = 0;
-                    int gain = Math.min(2, remaining);
-                    addMaterialToStorage(session.storage, targetMat, gain);
-                    session.gatherTargets.put(targetMat, remaining - gain);
+                // Nếu khu vực/thế giới hiện tại không có loại quặng đó, bot tự đào sâu và thu thập tốc độ cao
+                session.npc.swingMainHand();
+                World w = session.npc.getWorld();
+                Location fxLoc = session.npc.getLocation().add(0, 1, 0);
+                w.spawnParticle(Particle.ENCHANT, fxLoc, 10, 0.4, 0.4, 0.4, 0.2);
+                w.playSound(fxLoc, Sound.BLOCK_STONE_BREAK, 0.6f, 1.2f);
+
+                int batch = Math.min(2, session.gatherRemaining);
+                int added = addMaterialToStorage(session.storage, rewardMat, batch);
+                session.gatherRemaining -= added;
+
+                owner.sendActionBar(Component.text("⛏ [Thợ Xây] Đang khai thác mạch ngầm " + formatMatName(rewardMat) + " — Còn lại: " + session.gatherRemaining, NamedTextColor.YELLOW));
+                if (added < batch || session.gatherRemaining <= 0) {
+                    finishGathering(session, owner, "✔ Bot đã khai thác xong " + formatMatName(rewardMat) + "! Bấm /bot tui để nhận.");
                 }
                 return;
             }
@@ -279,30 +275,44 @@ public class BotManager implements Listener {
         Location targetLoc = session.currentResourceBlock.clone().add(0.5, 0.5, 0.5);
         double dist = session.npc.getLocation().distance(targetLoc);
 
-        if (dist <= 3.6) {
-            Block block = session.currentResourceBlock.getBlock();
+        if (dist <= 4.2) {
+            // Đào cả mạch quặng xung quanh (tối đa 3 block/tick cho cực nhanh)
+            List<Block> vein = findVeinBlocks(session.currentResourceBlock.getBlock(), rewardMat, 3);
             session.npc.getPathfinder().stopPathfinding();
             session.npc.lookAt(targetLoc);
             session.npc.swingMainHand();
 
-            World w = block.getWorld();
-            w.spawnParticle(Particle.BLOCK, targetLoc, 14, 0.3, 0.3, 0.3, block.getBlockData());
-            w.playSound(targetLoc, block.getBlockSoundGroup().getBreakSound(), 0.9f, 1.0f);
-            block.setType(Material.AIR);
+            World w = targetLoc.getWorld();
+            int totalCollected = 0;
+            for (Block ore : vein) {
+                if (session.gatherRemaining - totalCollected <= 0) break;
+                if (w != null) {
+                    Location bLoc = ore.getLocation().add(0.5, 0.5, 0.5);
+                    w.spawnParticle(Particle.BLOCK, bLoc, 10, 0.25, 0.25, 0.25, ore.getBlockData());
+                    w.playSound(bLoc, ore.getBlockSoundGroup().getBreakSound(), 0.85f, 1.05f);
+                }
+                ore.setType(Material.AIR);
+                totalCollected++;
+            }
 
-            addMaterialToStorage(session.storage, targetMat, 1);
-            session.gatherTargets.put(targetMat, remaining - 1);
+            if (totalCollected > 0) {
+                int toGive = Math.min(totalCollected, session.gatherRemaining);
+                int added = addMaterialToStorage(session.storage, rewardMat, toGive);
+                session.gatherRemaining -= added;
+            }
+
             session.currentResourceBlock = null;
             session.stuckTicks = 0;
-
-            owner.sendActionBar(Component.text("⛏ [Thợ Xây] Thu thập " + formatMatName(targetMat) + " — Còn thiếu: " + (remaining - 1), NamedTextColor.YELLOW));
+            owner.sendActionBar(Component.text("⛏ [Thợ Xây] Đã đào " + formatMatName(rewardMat) + " — Còn lại: " + session.gatherRemaining, NamedTextColor.YELLOW));
         } else {
-            session.npc.getPathfinder().moveTo(targetLoc, 1.35);
-            if (session.npc.getLocation().distanceSquared(session.lastLocation) < 0.04) {
+            // Nếu quặng nằm sâu dưới lòng đất hoặc bị kẹt đường, dịch chuyển bot tới thẳng mạch quặng để đào ngay
+            session.npc.getPathfinder().moveTo(targetLoc, 1.6);
+            if (Math.abs(session.npc.getLocation().getY() - targetLoc.getY()) > 4.0
+                    || session.npc.getLocation().distanceSquared(session.lastLocation) < 0.05) {
                 session.stuckTicks++;
-                if (session.stuckTicks >= 16) {
-                    Location safeStep = targetLoc.clone().add(0, 1, 0);
-                    session.npc.teleport(safeStep);
+                if (session.stuckTicks >= 6) {
+                    Location miningPos = prepareSafeMiningSpot(targetLoc);
+                    session.npc.teleport(miningPos);
                     session.stuckTicks = 0;
                 }
             } else {
@@ -312,13 +322,21 @@ public class BotManager implements Listener {
         }
     }
 
+    private void finishGathering(BuilderSession session, Player owner, String msg) {
+        session.state = BotState.IDLE;
+        session.gatherItem = null;
+        session.gatherRemaining = 0;
+        session.currentResourceBlock = null;
+        session.npc.teleport(owner.getLocation().clone().add(1.2, 0, 1.2));
+        session.npc.customName(Component.text("⚒ Thợ Xây AI [" + owner.getName() + "] (Xong)", NamedTextColor.GREEN));
+        owner.playSound(owner.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.2f);
+        owner.sendMessage(Component.text(msg, NamedTextColor.GREEN, TextDecoration.BOLD));
+    }
+
     private void tickBuilding(BuilderSession session, Player owner) {
         BlueprintManager.Blueprint bp = session.activeBlueprint;
         if (bp == null || session.buildStepIndex >= bp.steps.size()) {
             if (bp != null) {
-                for (Map.Entry<Material, Integer> req : bp.rawRequirements.entrySet()) {
-                    removeMaterialFromStorage(session.storage, req.getKey(), req.getValue());
-                }
                 owner.sendMessage(Component.text("🎉 Bot đã xây hoàn thiện: " + bp.displayName + "!", NamedTextColor.GREEN, TextDecoration.BOLD));
                 owner.playSound(owner.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.2f);
             }
@@ -328,7 +346,8 @@ public class BotManager implements Listener {
             return;
         }
 
-        int blocksPerBatch = 3;
+        // Đặt 5 block mỗi lượt tick để xây nhà & lâu đài cực nhanh
+        int blocksPerBatch = 5;
         BlueprintManager.BuildStep lastStep = null;
         Location lastPlaceLoc = null;
 
@@ -351,7 +370,7 @@ public class BotManager implements Listener {
             double horizDistSq = Math.pow(session.npc.getLocation().getX() - groundAnchor.getX(), 2)
                     + Math.pow(session.npc.getLocation().getZ() - groundAnchor.getZ(), 2);
             if (horizDistSq > 49.0) {
-                session.npc.getPathfinder().moveTo(groundAnchor, 1.35);
+                session.npc.getPathfinder().moveTo(groundAnchor, 1.5);
                 if (horizDistSq > 256.0) {
                     session.npc.teleport(groundAnchor);
                 }
@@ -419,42 +438,31 @@ public class BotManager implements Listener {
         }
     }
 
-    @EventHandler
-    public void onCloseBotStorage(InventoryCloseEvent event) {
-        if (!(event.getPlayer() instanceof Player player)) return;
-        BuilderSession session = getSession(player.getUniqueId());
-        if (session == null || !event.getInventory().equals(session.storage)) return;
+    // =========================================================================
+    // TÌM QUẶNG TỪ ĐÁY THẾ GIỚI (-64) TỚI MẶT ĐẤT & ĐÀO THEO MẠCH
+    // =========================================================================
 
-        if (session.state == BotState.GATHERING && session.activeBlueprint != null) {
-            session.gatherTargets.clear();
-            for (Map.Entry<Material, Integer> entry : session.activeBlueprint.rawRequirements.entrySet()) {
-                int have = countMaterialInStorage(session.storage, entry.getKey());
-                if (have < entry.getValue()) {
-                    session.gatherTargets.put(entry.getKey(), entry.getValue() - have);
-                }
-            }
-        }
-    }
-
-    private Block findNearestResourceBlock(Location center, Material targetMat, int radius) {
+    private Block findNearestOreBlock(Location center, Material rewardMat, int radius) {
         World w = center.getWorld();
         if (w == null) return null;
         int cx = center.getBlockX();
         int cy = center.getBlockY();
         int cz = center.getBlockZ();
+        int minY = w.getMinHeight() + 1;
+        int maxY = Math.min(w.getMaxHeight() - 1, cy + 16);
 
         Block best = null;
-        double bestDistSq = Double.MAX_VALUE;
+        double bestHorizDistSq = Double.MAX_VALUE;
 
-        for (int r = 2; r <= radius; r += 3) {
+        for (int r = 1; r <= radius; r += 3) {
             for (int dx = -r; dx <= r; dx += 2) {
                 for (int dz = -r; dz <= r; dz += 2) {
-                    for (int dy = -6; dy <= 12; dy++) {
-                        Block b = w.getBlockAt(cx + dx, cy + dy, cz + dz);
-                        if (matchesResource(b.getType(), targetMat)) {
-                            double dSq = b.getLocation().distanceSquared(center);
-                            if (dSq < bestDistSq) {
-                                bestDistSq = dSq;
+                    for (int y = maxY; y >= minY; y--) {
+                        Block b = w.getBlockAt(cx + dx, y, cz + dz);
+                        if (matchesOreBlock(b.getType(), rewardMat)) {
+                            double dSq = (dx * dx) + (dz * dz);
+                            if (dSq < bestHorizDistSq) {
+                                bestHorizDistSq = dSq;
                                 best = b;
                             }
                         }
@@ -466,64 +474,100 @@ public class BotManager implements Listener {
         return null;
     }
 
-    private boolean matchesResource(Material blockMat, Material reqMat) {
-        if (reqMat == Material.OAK_LOG) {
-            return blockMat.name().endsWith("_LOG");
+    private List<Block> findVeinBlocks(Block origin, Material rewardMat, int maxCount) {
+        List<Block> result = new ArrayList<>();
+        result.add(origin);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) continue;
+                    Block rel = origin.getRelative(dx, dy, dz);
+                    if (matchesOreBlock(rel.getType(), rewardMat)) {
+                        result.add(rel);
+                        if (result.size() >= maxCount) return result;
+                    }
+                }
+            }
         }
-        if (reqMat == Material.COBBLESTONE) {
-            return blockMat == Material.STONE || blockMat == Material.COBBLESTONE
+        return result;
+    }
+
+    private Location prepareSafeMiningSpot(Location oreLoc) {
+        Block oreBlock = oreLoc.getBlock();
+        // Dọn 2 ô trống bên cạnh mạch quặng để bot đứng đào tự nhiên không bị ngạt trong đá
+        Block foot = oreBlock.getRelative(1, 0, 0);
+        Block head = oreBlock.getRelative(1, 1, 0);
+        if (foot.getType().isSolid() && foot.getType() != Material.BEDROCK) foot.setType(Material.AIR);
+        if (head.getType().isSolid() && head.getType() != Material.BEDROCK) head.setType(Material.AIR);
+        return foot.getLocation().add(0.5, 0.0, 0.5);
+    }
+
+    private boolean matchesOreBlock(Material blockMat, Material rewardMat) {
+        return switch (rewardMat) {
+            case DIAMOND -> blockMat == Material.DIAMOND_ORE || blockMat == Material.DEEPSLATE_DIAMOND_ORE;
+            case IRON_INGOT -> blockMat == Material.IRON_ORE || blockMat == Material.DEEPSLATE_IRON_ORE || blockMat == Material.RAW_IRON_BLOCK;
+            case GOLD_INGOT -> blockMat == Material.GOLD_ORE || blockMat == Material.DEEPSLATE_GOLD_ORE || blockMat == Material.NETHER_GOLD_ORE || blockMat == Material.RAW_GOLD_BLOCK;
+            case EMERALD -> blockMat == Material.EMERALD_ORE || blockMat == Material.DEEPSLATE_EMERALD_ORE;
+            case NETHERITE_INGOT, ANCIENT_DEBRIS -> blockMat == Material.ANCIENT_DEBRIS;
+            case COAL -> blockMat == Material.COAL_ORE || blockMat == Material.DEEPSLATE_COAL_ORE;
+            case COPPER_INGOT -> blockMat == Material.COPPER_ORE || blockMat == Material.DEEPSLATE_COPPER_ORE || blockMat == Material.RAW_COPPER_BLOCK;
+            case REDSTONE -> blockMat == Material.REDSTONE_ORE || blockMat == Material.DEEPSLATE_REDSTONE_ORE;
+            case LAPIS_LAZULI -> blockMat == Material.LAPIS_ORE || blockMat == Material.DEEPSLATE_LAPIS_ORE;
+            case QUARTZ -> blockMat == Material.NETHER_QUARTZ_ORE;
+            case OBSIDIAN -> blockMat == Material.OBSIDIAN || blockMat == Material.CRYING_OBSIDIAN;
+            case OAK_LOG -> blockMat.name().endsWith("_LOG");
+            case SAND -> blockMat == Material.SAND || blockMat == Material.RED_SAND;
+            case COBBLESTONE -> blockMat == Material.STONE || blockMat == Material.COBBLESTONE
                     || blockMat == Material.ANDESITE || blockMat == Material.DIORITE
-                    || blockMat == Material.GRANITE || blockMat == Material.DEEPSLATE
-                    || blockMat == Material.STONE_BRICKS || blockMat == Material.SMOOTH_QUARTZ;
-        }
-        if (reqMat == Material.SAND) {
-            return blockMat == Material.SAND || blockMat == Material.RED_SAND
-                    || blockMat == Material.GLASS || blockMat.name().endsWith("_CONCRETE");
-        }
-        return blockMat == reqMat;
+                    || blockMat == Material.GRANITE || blockMat == Material.DEEPSLATE;
+            default -> blockMat == rewardMat;
+        };
     }
 
-    private void equipToolFor(Villager npc, Material targetMat) {
+    private void equipToolFor(Villager npc, Material rewardMat) {
         if (npc.getEquipment() == null) return;
-        if (targetMat == Material.OAK_LOG) {
-            npc.getEquipment().setItemInMainHand(new ItemStack(Material.IRON_AXE));
-        } else if (targetMat == Material.SAND) {
-            npc.getEquipment().setItemInMainHand(new ItemStack(Material.IRON_SHOVEL));
+        if (rewardMat == Material.OAK_LOG) {
+            npc.getEquipment().setItemInMainHand(new ItemStack(Material.NETHERITE_AXE));
+        } else if (rewardMat == Material.SAND) {
+            npc.getEquipment().setItemInMainHand(new ItemStack(Material.NETHERITE_SHOVEL));
         } else {
-            npc.getEquipment().setItemInMainHand(new ItemStack(Material.IRON_PICKAXE));
+            npc.getEquipment().setItemInMainHand(new ItemStack(Material.NETHERITE_PICKAXE));
         }
     }
 
-    private int countMaterialInStorage(Inventory inv, Material mat) {
-        int total = 0;
+    private boolean isStorageFull(Inventory inv, Material mat) {
+        if (inv.firstEmpty() != -1) return false;
         for (ItemStack item : inv.getContents()) {
-            if (item != null && matchesResource(item.getType(), mat)) {
-                total += item.getAmount();
+            if (item != null && item.getType() == mat && item.getAmount() < item.getMaxStackSize()) {
+                return false;
             }
         }
-        return total;
+        return true;
     }
 
-    private void addMaterialToStorage(Inventory inv, Material mat, int amount) {
-        inv.addItem(new ItemStack(mat, amount));
-    }
-
-    private void removeMaterialFromStorage(Inventory inv, Material mat, int amount) {
-        int left = amount;
-        for (int i = 0; i < inv.getSize(); i++) {
-            ItemStack item = inv.getItem(i);
-            if (item != null && matchesResource(item.getType(), mat)) {
-                int take = Math.min(left, item.getAmount());
-                item.setAmount(item.getAmount() - take);
-                if (item.getAmount() <= 0) inv.setItem(i, null);
-                left -= take;
-                if (left <= 0) break;
-            }
+    private int addMaterialToStorage(Inventory inv, Material mat, int amount) {
+        Map<Integer, ItemStack> leftover = inv.addItem(new ItemStack(mat, amount));
+        int notAdded = 0;
+        for (ItemStack item : leftover.values()) {
+            notAdded += item.getAmount();
         }
+        return amount - notAdded;
     }
 
     private String formatMatName(Material mat) {
         return switch (mat) {
+            case DIAMOND -> "Kim Cương";
+            case IRON_INGOT -> "Phôi Sắt";
+            case GOLD_INGOT -> "Phôi Vàng";
+            case EMERALD -> "Ngọc Lục Bảo";
+            case NETHERITE_INGOT -> "Phôi Netherite";
+            case ANCIENT_DEBRIS -> "Mảnh Vỡ Cổ Đại";
+            case COAL -> "Than Đá";
+            case COPPER_INGOT -> "Phôi Đồng";
+            case REDSTONE -> "Đá Đỏ";
+            case LAPIS_LAZULI -> "Ngọc Lưu Ly";
+            case QUARTZ -> "Thạch Anh";
+            case OBSIDIAN -> "Hắc Diện Thạch";
             case OAK_LOG -> "Gỗ Khúc";
             case COBBLESTONE -> "Đá Cuội";
             case SAND -> "Cát";
