@@ -202,12 +202,11 @@ public class BotManager implements Listener {
     }
 
     public void startTickLoop() {
-       new BukkitRunnable() {
+        new BukkitRunnable() {
             @Override
             public void run() {
                 Iterator> it = sessions.entrySet().iterator();
                 while (it.hasNext()) {
-                    Map.Entry<UUID, BuilderSession> entry = it.next();
                     Map.Entry<UUID, BuilderSession> entry = it.next();
                     BuilderSession session = entry.getValue();
                     Player owner = Bukkit.getPlayer(entry.getKey());
@@ -329,7 +328,6 @@ public class BotManager implements Listener {
             return;
         }
 
-        // Đặt tối đa 3 block mỗi lượt tick để các công trình lớn (lâu đài, nhà 3 tầng) hoàn thiện nhanh và mượt
         int blocksPerBatch = 3;
         BlueprintManager.BuildStep lastStep = null;
         Location lastPlaceLoc = null;
