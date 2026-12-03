@@ -202,11 +202,12 @@ public class BotManager implements Listener {
     }
 
     public void startTickLoop() {
-        new BukkitRunnable() {
+       new BukkitRunnable() {
             @Override
             public void run() {
                 Iterator> it = sessions.entrySet().iterator();
                 while (it.hasNext()) {
+                    Map.Entry<UUID, BuilderSession> entry = it.next();
                     Map.Entry<UUID, BuilderSession> entry = it.next();
                     BuilderSession session = entry.getValue();
                     Player owner = Bukkit.getPlayer(entry.getKey());
