@@ -5,18 +5,26 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.MultipleFacing;
 import org.bukkit.block.data.type.Bed;
 import org.bukkit.block.data.type.Farmland;
+import org.bukkit.block.data.type.Fence;
+import org.bukkit.block.data.type.GlassPane;
 import org.bukkit.block.data.type.Slab;
+import org.bukkit.block.data.type.Stairs;
+import org.bukkit.block.data.type.Wall;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -25,6 +33,10 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.util.*;
 
 public class BotManager implements Listener {
+
+    private static final BlockFace[] CARDINAL_FACES = {
+            BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
+    };
 
     public enum BotState {
         IDLE,
@@ -328,7 +340,11 @@ public class BotManager implements Listener {
         BlueprintManager.Blueprint bp = session.activeBlueprint;
         if (bp == null || session.buildStepIndex >= bp.steps.size()) {
             if (bp != null) {
-                owner.sendMessage(Component.text("🎉 Bot đã xây hoàn thiện: " + bp.displayName + "!", NamedTextColor.GREEN, TextDecoration.BOLD));
+                int repaired = verifyAndFinalizeBuild(session.buildOrigin, bp);
+                if (repaired > 0) {
+                    owner.sendMessage(Component.text("🔧 Đã tự động kiểm tra và vá bù " + repaired + " block còn thiếu & cân chỉnh kính/cầu thang!", NamedTextColor.GOLD));
+                }
+                owner.sendMessage(Component.text("🎉 Bot đã xây hoàn thiện 100%: " + bp.displayName + "!", NamedTextColor.GREEN, TextDecoration.BOLD));
                 owner.playSound(owner.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.2f);
             }
             session.state = BotState.IDLE;
@@ -337,7 +353,6 @@ public class BotManager implements Listener {
             return;
         }
 
-        // Đặt 12 block mỗi lượt tick để xây cả Siêu Nhà Trên Cây trong ~40 giây mà không tụt TPS
         int blocksPerBatch = 12;
         BlueprintManager.BuildStep lastStep = null;
         Location lastPlaceLoc = null;
@@ -345,6 +360,9 @@ public class BotManager implements Listener {
         for (int i = 0; i < blocksPerBatch && session.buildStepIndex < bp.steps.size(); i++) {
             BlueprintManager.BuildStep step = bp.steps.get(session.buildStepIndex);
             Location placeLoc = session.buildOrigin.clone().add(step.dx, step.dy, step.dz);
+            if (!placeLoc.getChunk().isLoaded()) {
+                placeLoc.getChunk().load();
+            }
             placeStepBlock(placeLoc.getBlock(), step);
             lastStep = step;
             lastPlaceLoc = placeLoc;
@@ -385,8 +403,12 @@ public class BotManager implements Listener {
         if (step.facing != null && data instanceof Directional dir) {
             dir.setFacing(step.facing);
         }
-        if (step.extra != null && data instanceof Bisected bisected) {
-            bisected.setHalf("TOP".equals(step.extra) ? Bisected.Half.TOP : Bisected.Half.BOTTOM);
+        if (data instanceof Bisected bisected) {
+            if (step.extra != null) {
+                bisected.setHalf("TOP".equals(step.extra) ? Bisected.Half.TOP : Bisected.Half.BOTTOM);
+            } else if (data instanceof Stairs) {
+                bisected.setHalf(Bisected.Half.BOTTOM);
+            }
         }
         if (step.extra != null && data instanceof Slab slab) {
             slab.setType("TOP".equals(step.extra) ? Slab.Type.TOP : Slab.Type.BOTTOM);
@@ -399,6 +421,166 @@ public class BotManager implements Listener {
         }
 
         block.setBlockData(data, false);
+        refreshSmartBlockState(block);
+        for (BlockFace face : CARDINAL_FACES) {
+            refreshSmartBlockState(block.getRelative(face));
+        }
+    }
+
+    /**
+     * Vòng hậu kiểm 100%:
+     * 1) Kiểm tra toàn bộ tọa độ bản vẽ — nếu block nào bị rụng/thiếu/lệch loại sẽ tự động đặt bù lại.
+     * 2) Đồng bộ kết nối cho toàn bộ mảnh kính thường/kính màu, hàng rào, tường đá, song sắt và góc cầu thang.
+     */
+    private int verifyAndFinalizeBuild(Location origin, BlueprintManager.Blueprint bp) {
+        int repairedCount = 0;
+
+        // Lượt 1: Vá bù bất kỳ block nào bị thiếu hoặc bị rụng trong quá trình đặt
+        for (BlueprintManager.BuildStep step : bp.steps) {
+            Location loc = origin.clone().add(step.dx, step.dy, step.dz);
+            if (!loc.getChunk().isLoaded()) {
+                loc.getChunk().load();
+            }
+            Block b = loc.getBlock();
+            if (b.getType() != step.material) {
+                placeStepBlock(b, step);
+                repairedCount++;
+            }
+        }
+
+        // Lượt 2: Cập nhật hình dạng kết nối hoàn hảo cho tất cả mảnh kính màu, rào, tường và góc cầu thang
+        for (BlueprintManager.BuildStep step : bp.steps) {
+            Block b = origin.clone().add(step.dx, step.dy, step.dz).getBlock();
+            refreshSmartBlockState(b);
+        }
+
+        return repairedCount;
+    }
+
+    /**
+     * Tự động tính toán hướng nối cho GlassPane / StainedGlassPane, Fence, IronBars, Wall và góc Stairs.Shape
+     * mà không cần bật physics gây rụng cửa hay tràn nước.
+     */
+    private void refreshSmartBlockState(Block block) {
+        BlockData data = block.getBlockData();
+
+        if (data instanceof MultipleFacing mf) {
+            boolean changed = false;
+            for (BlockFace face : CARDINAL_FACES) {
+                if (!mf.getAllowedFaces().contains(face)) continue;
+                boolean shouldConnect = canMultipleFacingConnect(block, block.getRelative(face));
+                if (mf.hasFace(face) != shouldConnect) {
+                    mf.setFace(face, shouldConnect);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                block.setBlockData(mf, false);
+            }
+        } else if (data instanceof Wall wall) {
+            boolean changed = false;
+            for (BlockFace face : CARDINAL_FACES) {
+                boolean shouldConnect = canMultipleFacingConnect(block, block.getRelative(face));
+                Wall.Height targetHeight = shouldConnect ? Wall.Height.LOW : Wall.Height.NONE;
+                if (wall.getHeight(face) != targetHeight) {
+                    wall.setHeight(face, targetHeight);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                block.setBlockData(wall, false);
+            }
+        } else if (data instanceof Stairs stairs) {
+            Stairs.Shape targetShape = computeStairShape(block, stairs);
+            if (stairs.getShape() != targetShape) {
+                stairs.setShape(targetShape);
+                block.setBlockData(stairs, false);
+            }
+        }
+    }
+
+    private boolean canMultipleFacingConnect(Block source, Block neighbor) {
+        Material srcMat = source.getType();
+        Material nbMat = neighbor.getType();
+        if (nbMat.isAir()) return false;
+
+        BlockData nbData = neighbor.getBlockData();
+        // Mảnh kính thường & mảnh kính màu nối với nhau, nối với kính khối và nối với tường đặc
+        if (source.getBlockData() instanceof GlassPane) {
+            if (nbData instanceof GlassPane) return true;
+            if (nbMat == Material.GLASS || nbMat == Material.TINTED_GLASS || nbMat.name().endsWith("_STAINED_GLASS")) return true;
+            return isFullSolidConnector(nbMat, nbData);
+        }
+
+        // Hàng rào gỗ / gạch nether nối với nhau và cổng rào cùng nhóm
+        if (source.getBlockData() instanceof Fence) {
+            if (nbData instanceof Fence) {
+                boolean srcNether = (srcMat == Material.NETHER_BRICK_FENCE);
+                boolean nbNether = (nbMat == Material.NETHER_BRICK_FENCE);
+                return srcNether == nbNether;
+            }
+            if (nbMat.name().endsWith("_FENCE_GATE")) return true;
+            return isFullSolidConnector(nbMat, nbData);
+        }
+
+        // Song sắt / dây xích nối với nhau và khối đặc
+        if (nbData instanceof MultipleFacing || nbData instanceof Wall) return true;
+        return isFullSolidConnector(nbMat, nbData);
+    }
+
+    private boolean isFullSolidConnector(Material mat, BlockData data) {
+        if (!mat.isSolid() || !mat.isOccluding()) return false;
+        return !(data instanceof Stairs) && !(data instanceof Slab);
+    }
+
+    private Stairs.Shape computeStairShape(Block block, Stairs stairs) {
+        BlockFace facing = stairs.getFacing();
+        Bisected.Half half = stairs.getHalf();
+
+        // Kiểm tra cầu thang phía trước (tạo góc lồi OUTER)
+        Block frontBlock = block.getRelative(facing);
+        if (frontBlock.getBlockData() instanceof Stairs frontStairs && frontStairs.getHalf() == half) {
+            BlockFace frontFacing = frontStairs.getFacing();
+            if (frontFacing.getAxis() != facing.getAxis() && isDifferentStairSide(block, stairs, frontFacing.getOppositeFace())) {
+                return (frontFacing == rotateLeft(facing)) ? Stairs.Shape.OUTER_LEFT : Stairs.Shape.OUTER_RIGHT;
+            }
+        }
+
+        // Kiểm tra cầu thang phía sau (tạo góc lõm INNER)
+        Block backBlock = block.getRelative(facing.getOppositeFace());
+        if (backBlock.getBlockData() instanceof Stairs backStairs && backStairs.getHalf() == half) {
+            BlockFace backFacing = backStairs.getFacing();
+            if (backFacing.getAxis() != facing.getAxis() && isDifferentStairSide(block, stairs, backFacing)) {
+                return (backFacing == rotateLeft(facing)) ? Stairs.Shape.INNER_LEFT : Stairs.Shape.INNER_RIGHT;
+            }
+        }
+
+        return Stairs.Shape.STRAIGHT;
+    }
+
+    private boolean isDifferentStairSide(Block block, Stairs stairs, BlockFace sideDir) {
+        Block sideBlock = block.getRelative(sideDir);
+        if (!(sideBlock.getBlockData() instanceof Stairs sideStairs)) return true;
+        return sideStairs.getFacing() != stairs.getFacing() || sideStairs.getHalf() != stairs.getHalf();
+    }
+
+    private BlockFace rotateLeft(BlockFace face) {
+        return switch (face) {
+            case NORTH -> BlockFace.WEST;
+            case WEST -> BlockFace.SOUTH;
+            case SOUTH -> BlockFace.EAST;
+            case EAST -> BlockFace.NORTH;
+            default -> face;
+        };
+    }
+
+    private boolean isBuilderNpc(UUID entityId) {
+        for (BuilderSession session : sessions.values()) {
+            if (session.npc.getUniqueId().equals(entityId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @EventHandler
@@ -420,12 +602,24 @@ public class BotManager implements Listener {
 
     @EventHandler
     public void onBotDamage(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Villager damaged)) return;
-        for (BuilderSession session : sessions.values()) {
-            if (session.npc.getUniqueId().equals(damaged.getUniqueId())) {
-                event.setCancelled(true);
-                return;
-            }
+        if (isBuilderNpc(event.getEntity().getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBotWorldInteract(EntityInteractEvent event) {
+        // Chặn NPC dân làng tự mở cửa gỗ hoặc giẫm vỡ đất ruộng vừa xây
+        if (isBuilderNpc(event.getEntity().getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onBotChangeBlock(EntityChangeBlockEvent event) {
+        // Chặn NPC làm thay đổi hay thu hoạch mất block công trình
+        if (isBuilderNpc(event.getEntity().getUniqueId())) {
+            event.setCancelled(true);
         }
     }
 

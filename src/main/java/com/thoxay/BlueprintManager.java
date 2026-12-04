@@ -265,8 +265,12 @@ public class BlueprintManager {
 
         for (int step = 0; step <= 3; step++) {
             for (int z = z0 - 1; z <= z1 + 1; z++) {
-                steps.add(new BuildStep(x0 - 1 + step, 4 + step, z, Material.OAK_STAIRS, BlockFace.EAST, null, BlockCategory.STRUCTURE));
-                steps.add(new BuildStep(x1 + 1 - step, 4 + step, z, Material.OAK_STAIRS, BlockFace.WEST, null, BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(x0 - 1 + step, 4 + step, z, Material.OAK_STAIRS, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(x1 + 1 - step, 4 + step, z, Material.OAK_STAIRS, BlockFace.WEST, "BOTTOM", BlockCategory.STRUCTURE));
+            }
+            for (int fx = x0 + step; fx <= x1 - step; fx++) {
+                steps.add(new BuildStep(fx, 4 + step, z0, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(fx, 4 + step, z1, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
             }
         }
 
@@ -324,8 +328,18 @@ public class BlueprintManager {
 
         for (int step = 0; step <= 4; step++) {
             for (int z = z0 - 1; z <= z1 + 1; z++) {
-                steps.add(new BuildStep(x0 - 1 + step, 9 + step, z, Material.OAK_STAIRS, BlockFace.EAST, null, BlockCategory.STRUCTURE));
-                steps.add(new BuildStep(x1 + 1 - step, 9 + step, z, Material.OAK_STAIRS, BlockFace.WEST, null, BlockCategory.STRUCTURE));
+                if (step < 4) {
+                    steps.add(new BuildStep(x0 - 1 + step, 9 + step, z, Material.OAK_STAIRS, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
+                    steps.add(new BuildStep(x1 + 1 - step, 9 + step, z, Material.OAK_STAIRS, BlockFace.WEST, "BOTTOM", BlockCategory.STRUCTURE));
+                } else {
+                    steps.add(new BuildStep(7, 9 + step, z, Material.OAK_SLAB, null, "BOTTOM", BlockCategory.STRUCTURE));
+                }
+            }
+            if (step < 4) {
+                for (int fx = x0 + step; fx <= x1 - step; fx++) {
+                    steps.add(new BuildStep(fx, 9 + step, z0, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                    steps.add(new BuildStep(fx, 9 + step, z1, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                }
             }
         }
 
@@ -472,7 +486,11 @@ public class BlueprintManager {
                     steps.add(new BuildStep(x, y, z, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
                 }
                 if ((x + z) % 2 == 0) {
-                    steps.add(new BuildStep(x, 6, z, Material.STONE_BRICK_STAIRS, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
+                    BlockFace outFace = (x == xMin) ? BlockFace.EAST
+                            : (x == xMax) ? BlockFace.WEST
+                            : (z == zMin) ? BlockFace.SOUTH
+                            : BlockFace.NORTH;
+                    steps.add(new BuildStep(x, 6, z, Material.STONE_BRICK_STAIRS, outFace, "BOTTOM", BlockCategory.STRUCTURE));
                 }
             }
         }
@@ -980,7 +998,7 @@ public class BlueprintManager {
         steps.add(new BuildStep(6, 1, 0, Material.OAK_DOOR, BlockFace.EAST, "TOP", BlockCategory.FUNCTIONAL));
 
         for (int i = 0; i < 4; i++) {
-            steps.add(new BuildStep(12 + i, i, 6, Material.OAK_STAIRS, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(12 + i, i, 6, Material.OAK_STAIRS, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
         }
 
         steps.add(new BuildStep(15, 0, -1, Material.RED_BED, BlockFace.SOUTH, "HEAD", BlockCategory.FUNCTIONAL));
@@ -1148,7 +1166,7 @@ public class BlueprintManager {
         steps.add(new BuildStep(6, 6, 6, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
 
         for (int i = 0; i < 4; i++) {
-            steps.add(new BuildStep(7 + i, i, -4, Material.OAK_STAIRS, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(7 + i, i, -4, Material.OAK_STAIRS, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
         }
         steps.add(new BuildStep(3, 5, -3, Material.RED_BED, BlockFace.WEST, "HEAD", BlockCategory.FUNCTIONAL));
         steps.add(new BuildStep(4, 5, -3, Material.RED_BED, BlockFace.WEST, "FOOT", BlockCategory.FUNCTIONAL));
@@ -1305,6 +1323,8 @@ public class BlueprintManager {
                         || (inCenter && (x == 10 || x == 19))
                         || (inWings && (x == 11 || x == 18));
                 steps.add(new BuildStep(x, floorY, z, isBeam ? Material.OAK_LOG : Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                // Đóng trần gỗ kín ở tầng áp mái (y = floorY + 5) để không bị hở khoảng trống mái
+                steps.add(new BuildStep(x, floorY + 5, z, isBeam ? Material.OAK_LOG : Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
             }
         }
 
