@@ -16,9 +16,11 @@ import java.util.List;
 public class BotCommand implements CommandExecutor, TabCompleter {
 
     private final BotManager botManager;
+    private final ClearStructureCommand clearDelegate;
 
     public BotCommand(BotManager botManager) {
         this.botManager = botManager;
+        this.clearDelegate = new ClearStructureCommand(botManager);
     }
 
     @Override
@@ -95,6 +97,14 @@ public class BotCommand implements CommandExecutor, TabCompleter {
                 botManager.startGatherOnlyTask(player, targetMat, amount);
             }
 
+            case "xoa", "clear" -> {
+                if (args.length < 2) {
+                    player.sendMessage(Component.text("Dùng: /bot xoa <pos1|pos2|area|undo|stop|clearpos> (hoặc /xoacongtrinh)", NamedTextColor.YELLOW));
+                    return true;
+                }
+                clearDelegate.handleClearSubCommand(player, args[1].toLowerCase());
+            }
+
             case "tui", "inv", "kho" -> botManager.openBotStorage(player);
             case "dung", "stop" -> botManager.stopTask(player);
             case "duoi", "dismiss" -> botManager.dismissBot(player);
@@ -125,11 +135,12 @@ public class BotCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendHelp(Player player) {
-        player.sendMessage(Component.text("=== LỆNH THỢ XÂY AI 2.0 (/bot) ===", NamedTextColor.GOLD));
+        player.sendMessage(Component.text("=== LỆNH THỢ XÂY AI 2.1 (/bot) ===", NamedTextColor.GOLD));
         player.sendMessage(Component.text("/bot goi", NamedTextColor.AQUA).append(Component.text(" - Triệu hồi NPC Thợ Xây (Rương đôi 54 ô)", NamedTextColor.GRAY)));
         player.sendMessage(Component.text("/bot nha <co_ban|biet_thu|hien_dai|lau_dai|cao|shiba|cam_trai|biet_thu_hien_dai|nha_go_co_dien|nha_tren_cay>", NamedTextColor.AQUA).append(Component.text(" - Xây nhà ngay", NamedTextColor.GRAY)));
         player.sendMessage(Component.text("/bot farm <lua|mia|quai>", NamedTextColor.AQUA).append(Component.text(" - Xây farm tự động ngay", NamedTextColor.GRAY)));
         player.sendMessage(Component.text("/bot dao <kc|sat|nether|luc_bao|vang|...> [số|full]", NamedTextColor.AQUA).append(Component.text(" - Đào quặng đầy rương đôi", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot xoa <pos1|pos2|area|undo|stop|clearpos>", NamedTextColor.AQUA).append(Component.text(" - Tháo dỡ / Hoàn tác công trình (hoặc /xoacongtrinh)", NamedTextColor.GRAY)));
         player.sendMessage(Component.text("/bot tui | /bot dung | /bot duoi", NamedTextColor.AQUA).append(Component.text(" - Mở rương đôi / Dừng / Cho nghỉ", NamedTextColor.GRAY)));
     }
 
@@ -137,13 +148,16 @@ public class BotCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                       @NotNull String alias, @NotNull String[] args) {
         if (args.length == 1) {
-            return List.of("goi", "nha", "farm", "dao", "tui", "dung", "duoi");
+            return List.of("goi", "nha", "farm", "dao", "xoa", "tui", "dung", "duoi").stream()
+                    .filter(s -> s.startsWith(args[0].toLowerCase()))
+                    .toList();
         }
         if (args.length == 2) {
             return switch (args[0].toLowerCase()) {
                 case "farm" -> List.of("lua", "mia", "quai");
                 case "nha" -> List.of("co_ban", "biet_thu", "hien_dai", "lau_dai", "cao", "shiba", "cam_trai", "biet_thu_hien_dai", "nha_go_co_dien", "nha_tren_cay");
                 case "dao" -> List.of("kc", "sat", "nether", "luc_bao", "vang", "than", "dong", "da_do", "ngoc_luu_ly", "thach_anh", "hac_dien_thach", "go", "da", "cat");
+                case "xoa", "clear" -> List.of("pos1", "pos2", "area", "undo", "stop", "clearpos");
                 default -> List.of();
             };
         }

@@ -74,11 +74,19 @@ public class BotManager implements Listener {
 
     private final BuilderBotPlugin plugin;
     private final BlueprintManager blueprintManager;
+    private final BuildClearManager clearManager;
+    private final SelectionVisualizer visualizer;
     private final Map<UUID, BuilderSession> sessions = new HashMap<>();
 
     public BotManager(BuilderBotPlugin plugin, BlueprintManager blueprintManager) {
         this.plugin = plugin;
         this.blueprintManager = blueprintManager;
+        this.clearManager = new BuildClearManager(plugin);
+        this.visualizer = new SelectionVisualizer(plugin, this.clearManager);
+    }
+
+    public BuildClearManager getClearManager() {
+        return clearManager;
     }
 
     public BuilderSession getSession(UUID ownerUuid) {
@@ -141,6 +149,7 @@ public class BotManager implements Listener {
         session.currentResourceBlock = null;
         session.stuckTicks = 0;
         session.state = BotState.BUILDING;
+        clearManager.startNewHistorySession(owner.getUniqueId());
 
         owner.sendMessage(Component.text("🏗 Bot bắt đầu xây ngay lập tức: " + bp.displayName + " (" + bp.steps.size() + " block)!", NamedTextColor.AQUA, TextDecoration.BOLD));
     }
@@ -171,12 +180,15 @@ public class BotManager implements Listener {
         session.gatherItem = null;
         session.gatherRemaining = 0;
         session.currentResourceBlock = null;
+        clearManager.stopTask(owner.getUniqueId());
         session.npc.getPathfinder().stopPathfinding();
         session.npc.customName(Component.text("⚒ Thợ Xây AI [" + owner.getName() + "] (Rảnh)", NamedTextColor.GOLD));
         owner.sendMessage(Component.text("⏸ Đã tạm dừng nhiệm vụ của Thợ Xây.", NamedTextColor.YELLOW));
     }
 
     public void dismissBot(Player owner) {
+        clearManager.stopTask(owner.getUniqueId());
+        clearManager.clearSelection(owner.getUniqueId());
         BuilderSession session = sessions.remove(owner.getUniqueId());
         if (session == null) {
             owner.sendMessage(Component.text("✖ Bạn chưa có Thợ Xây nào đang hoạt động!", NamedTextColor.RED));
@@ -201,6 +213,8 @@ public class BotManager implements Listener {
     }
 
     public void removeAllBots() {
+        clearManager.stopAllTasks();
+        visualizer.stop();
         for (BuilderSession s : sessions.values()) {
             if (s.npc.isValid()) s.npc.remove();
         }
@@ -208,6 +222,7 @@ public class BotManager implements Listener {
     }
 
     public void startTickLoop() {
+        visualizer.start();
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -363,6 +378,7 @@ public class BotManager implements Listener {
             if (!placeLoc.getChunk().isLoaded()) {
                 placeLoc.getChunk().load();
             }
+            clearManager.recordOriginalState(owner.getUniqueId(), placeLoc.getBlock());
             placeStepBlock(placeLoc.getBlock(), step);
             lastStep = step;
             lastPlaceLoc = placeLoc;
@@ -418,6 +434,9 @@ public class BotManager implements Listener {
         }
         if (data instanceof Farmland farmland) {
             farmland.setMoisture(farmland.getMaximumMoisture());
+        }
+        if (data instanceof org.bukkit.block.data.type.Leaves leaves) {
+            leaves.setPersistent(true);
         }
 
         block.setBlockData(data, false);

@@ -1,33 +1,41 @@
 package com.thoxay;
 
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class BuilderBotPlugin extends JavaPlugin {
 
-    private BlueprintManager blueprintManager;
     private BotManager botManager;
 
     @Override
     public void onEnable() {
-        this.blueprintManager = new BlueprintManager();
+        BlueprintManager blueprintManager = new BlueprintManager();
         this.botManager = new BotManager(this, blueprintManager);
 
-        getServer().getPluginManager().registerEvents(botManager, this);
+        getServer().getPluginManager().registerEvents(this.botManager, this);
 
-        BotCommand cmd = new BotCommand(botManager);
-        if (getCommand("bot") != null) {
-            getCommand("bot").setExecutor(cmd);
-            getCommand("bot").setTabCompleter(cmd);
+        BotCommand botCommand = new BotCommand(this.botManager);
+        PluginCommand botCmd = getCommand("bot");
+        if (botCmd != null) {
+            botCmd.setExecutor(botCommand);
+            botCmd.setTabCompleter(botCommand);
         }
 
-        botManager.startTickLoop();
-        getLogger().info("BuilderBot 2.0.0 da khoi dong voi 10 ban ve tu dong!");
+        ClearStructureCommand clearCommand = new ClearStructureCommand(this.botManager);
+        PluginCommand clearCmd = getCommand("xoacongtrinh");
+        if (clearCmd != null) {
+            clearCmd.setExecutor(clearCommand);
+            clearCmd.setTabCompleter(clearCommand);
+        }
+
+        this.botManager.startTickLoop();
+        getLogger().info("ThoXayNPC da khoi dong thanh cong!");
     }
 
     @Override
     public void onDisable() {
-        if (botManager != null) {
-            botManager.removeAllBots();
+        if (this.botManager != null) {
+            this.botManager.removeAllBots();
         }
     }
 }
