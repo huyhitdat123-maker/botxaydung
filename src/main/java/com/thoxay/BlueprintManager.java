@@ -43,7 +43,6 @@ public class BlueprintManager {
             this.id = id;
             this.displayName = displayName;
             this.rawRequirements = rawRequirements;
-            // Loại bỏ tọa độ trùng lặp (giữ lớp đặt sau cùng) và sắp xếp từ dưới lên trên
             Map<String, BuildStep> dedup = new LinkedHashMap<>();
             for (BuildStep s : steps) {
                 dedup.put(s.dx + ":" + s.dy + ":" + s.dz, s);
@@ -78,6 +77,9 @@ public class BlueprintManager {
         blueprints.put("nha_cao", buildSleepingFoxHouse());
         blueprints.put("nha_shiba", buildShibaInuHouse());
         blueprints.put("nha_cam_trai", buildCampsiteGarden());
+        blueprints.put("biet_thu_hien_dai", buildModern16x16VillaWithGardens());
+        blueprints.put("nha_go_co_dien", buildRusticLShapedCottage());
+        blueprints.put("nha_tren_cay", buildUltimateTreehouse());
     }
 
     private Material resolveChainMaterial() {
@@ -287,7 +289,7 @@ public class BlueprintManager {
     }
 
     // =========================================================================
-    // 5. BIỆT THỰ ĐÁ GỖ 2 TẦNG 9x9 ĐẦY ĐỦ NỘI THẤT
+    // 5. BIỆT THỰ ĐÁ GỖ 2 TẦNG 9x9 CÓ BAN CÔNG
     // =========================================================================
     private Blueprint buildTwoStoryVilla() {
         List<BuildStep> steps = new ArrayList<>();
@@ -350,7 +352,7 @@ public class BlueprintManager {
     }
 
     // =========================================================================
-    // 6. NHÀ HIỆN ĐẠI 3 TẦNG LỆCH + 2 XÍCH ĐU (KHUNG VỎ TRỐNG - 95-98%)
+    // 6. NHÀ HIỆN ĐẠI 3 TẦNG LỆCH + 2 XÍCH ĐU (KHUNG VỎ TRỐNG)
     // =========================================================================
     private Blueprint buildModernThreeTierHouse() {
         List<BuildStep> steps = new ArrayList<>();
@@ -437,13 +439,12 @@ public class BlueprintManager {
     }
 
     // =========================================================================
-    // 7. LÂU ĐÀI TRUNG CỔ 4 THÁP CANH + HÀO NƯỚC (KHUNG VỎ TRỐNG - 85-90%)
+    // 7. LÂU ĐÀI TRUNG CỔ 4 THÁP CANH + HÀO NƯỚC (KHUNG VỎ TRỐNG)
     // =========================================================================
     private Blueprint buildMedievalCastle() {
         List<BuildStep> steps = new ArrayList<>();
         int xMin = 4, xMax = 24, zMin = -10, zMax = 10;
 
-        // 1. Hào nước bao quanh lâu đài + cầu gỗ trước cổng (x = 2..3, z = -1..1)
         for (int x = xMin - 3; x <= xMax + 3; x++) {
             for (int z = zMin - 3; z <= zMax + 3; z++) {
                 boolean insideWall = (x >= xMin && x <= xMax && z >= zMin && z <= zMax);
@@ -462,13 +463,12 @@ public class BlueprintManager {
             }
         }
 
-        // 2. Tường thành răng cưa cao 6 block
         for (int x = xMin; x <= xMax; x++) {
             for (int z = zMin; z <= zMax; z++) {
                 boolean isPerimeter = (x == xMin || x == xMax || z == zMin || z == zMax);
                 if (!isPerimeter) continue;
                 for (int y = 0; y <= 5; y++) {
-                    if (x == xMin && Math.abs(z) <= 1 && y <= 3) continue; // Chừa lối cổng chính
+                    if (x == xMin && Math.abs(z) <= 1 && y <= 3) continue;
                     steps.add(new BuildStep(x, y, z, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
                 }
                 if ((x + z) % 2 == 0) {
@@ -477,7 +477,6 @@ public class BlueprintManager {
             }
         }
 
-        // 3. Cổng thành nhô ra phía trước (x = 3..6, z = -3..3, cao 8 block)
         for (int x = xMin - 1; x <= xMin + 2; x++) {
             for (int z = -3; z <= 3; z++) {
                 boolean isGateWall = (x == xMin - 1 || x == xMin + 2 || Math.abs(z) == 3);
@@ -499,22 +498,19 @@ public class BlueprintManager {
             }
         }
 
-        // 4. Bốn tháp canh 4 góc (2 tháp trước cao 11, 2 tháp sau cao 15 có cờ đỏ)
         addCastleTower(steps, xMin - 1, xMin + 3, zMin - 1, zMin + 3, 9, false);
         addCastleTower(steps, xMin - 1, xMin + 3, zMax - 3, zMax + 1, 9, false);
         addCastleTower(steps, xMax - 3, xMax + 1, zMin - 1, zMin + 3, 13, true);
         addCastleTower(steps, xMax - 3, xMax + 1, zMax - 3, zMax + 1, 13, true);
 
-        // 5. Tòa tháp chính mái nhọn ở trung tâm (x = 11..19, z = -5..5)
         int kx0 = 11, kx1 = 19, kz0 = -5, kz1 = 5;
         for (int x = kx0; x <= kx1; x++) {
             for (int z = kz0; z <= kz1; z++) {
                 boolean isCorner = (x == kx0 || x == kx1) && (z == kz0 || z == kz1);
                 boolean isWall = (x == kx0 || x == kx1 || z == kz0 || z == kz1);
-                // Sàn tầng 2
                 steps.add(new BuildStep(x, 6, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
                 for (int y = 0; y <= 11; y++) {
-                    if (x == kx0 && Math.abs(z) <= 1 && y <= 2) continue; // Cửa lớn vào sảnh chính
+                    if (x == kx0 && Math.abs(z) <= 1 && y <= 2) continue;
                     if (isCorner) {
                         steps.add(new BuildStep(x, y, z, Material.STRIPPED_OAK_LOG, null, null, BlockCategory.STRUCTURE));
                     } else if (isWall) {
@@ -528,14 +524,12 @@ public class BlueprintManager {
                 }
             }
         }
-        // Mái nhọn Deepslate viền gỗ sồi cho tòa tháp chính
         for (int step = 0; step <= 5; step++) {
             for (int x = kx0 - 1; x <= kx1 + 1; x++) {
                 boolean isGableEdge = (x == kx0 - 1 || x == kx1 + 1);
                 Material roofMat = isGableEdge ? Material.OAK_STAIRS : Material.DEEPSLATE_TILE_STAIRS;
                 steps.add(new BuildStep(x, 12 + step, kz0 - 1 + step, roofMat, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
                 steps.add(new BuildStep(x, 12 + step, kz1 + 1 - step, roofMat, BlockFace.NORTH, "BOTTOM", BlockCategory.STRUCTURE));
-                // Bịt tam giác đầu hồi
                 if (x == kx0 || x == kx1) {
                     for (int fillZ = kz0 + step; fillZ <= kz1 - step; fillZ++) {
                         steps.add(new BuildStep(x, 12 + step, fillZ, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
@@ -561,9 +555,7 @@ public class BlueprintManager {
                         steps.add(new BuildStep(x, y, z, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
                     }
                 }
-                // Sàn chòi gỗ trên đỉnh tháp
                 steps.add(new BuildStep(x, stoneTopY, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
-                // 4 trụ gỗ chòi canh
                 for (int y = stoneTopY + 1; y <= stoneTopY + 3; y++) {
                     if (isCorner) {
                         steps.add(new BuildStep(x, y, z, Material.STRIPPED_OAK_LOG, null, null, BlockCategory.STRUCTURE));
@@ -573,7 +565,6 @@ public class BlueprintManager {
                 }
             }
         }
-        // Mái chóp nhọn Deepslate
         for (int layer = 0; layer <= 2; layer++) {
             for (int x = x0 + layer; x <= x1 - layer; x++) {
                 for (int z = z0 + layer; z <= z1 - layer; z++) {
@@ -594,27 +585,22 @@ public class BlueprintManager {
     }
 
     // =========================================================================
-    // 8. NHÀ CÁO NẰM NGỦ (KHUNG VỎ RỖNG CÓ CỬA Ở CHÓP ĐUÔI - 98-100%)
+    // 8. NHÀ CÁO NẰM NGỦ (KHUNG VỎ RỖNG CÓ CỬA Ở CHÓP ĐUÔI)
     // =========================================================================
     private Blueprint buildSleepingFoxHouse() {
         List<BuildStep> steps = new ArrayList<>();
 
-        // 1. Đầu cáo (dx = 3..10, dz = -6..1, dy = 0..6) - rỗng bên trong
         for (int x = 3; x <= 10; x++) {
             for (int z = -6; z <= 1; z++) {
                 steps.add(new BuildStep(x, -1, z, Material.WHITE_CONCRETE, null, null, BlockCategory.STRUCTURE));
                 boolean isShell = (x == 3 || x == 10 || z == -6 || z == 1);
                 for (int y = 0; y <= 6; y++) {
-                    // Chừa lối thông sang thân cáo bên phải (z == 1, x = 7..9, y = 0..2)
                     if (z == 1 && x >= 7 && x <= 9 && y <= 2) continue;
-
                     if (y == 6 || isShell) {
                         Material mat = Material.ORANGE_CONCRETE;
-                        // Má trắng & cằm trắng phía trước
                         if (y <= 1 && (x <= 5 || z == -6 || z == 1)) {
                             mat = Material.WHITE_CONCRETE;
                         }
-                        // Đôi mắt đang ngủ trên mặt trước (x = 3, y = 2)
                         if (x == 3 && y == 2) {
                             if (z == -6 || z == 1) mat = Material.WHITE_CONCRETE;
                             else if (z == -5 || z == 0) mat = Material.BLACK_CONCRETE;
@@ -624,10 +610,8 @@ public class BlueprintManager {
                 }
             }
         }
-        // Đèn trần bên trong đầu cáo
         steps.add(new BuildStep(6, 5, -3, Material.SEA_LANTERN, null, null, BlockCategory.STRUCTURE));
 
-        // 2. Hai tai cáo (dx = 7..8, dy = 7..8)
         for (int earZ : new int[]{-5, -1}) {
             steps.add(new BuildStep(7, 7, earZ, Material.WHITE_CONCRETE, null, null, BlockCategory.STRUCTURE));
             steps.add(new BuildStep(7, 7, earZ + 1, Material.PINK_CONCRETE, null, null, BlockCategory.STRUCTURE));
@@ -639,7 +623,6 @@ public class BlueprintManager {
             steps.add(new BuildStep(8, 8, earZ + 1, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
         }
 
-        // 3. Mõm cáo nhô ra phía trước (dx = 1..2, dz = -4..-1, dy = 0..2)
         for (int x = 1; x <= 2; x++) {
             for (int z = -4; z <= -1; z++) {
                 steps.add(new BuildStep(x, 0, z, Material.WHITE_CONCRETE, null, null, BlockCategory.STRUCTURE));
@@ -649,17 +632,13 @@ public class BlueprintManager {
             }
         }
 
-        // 4. Thân cáo cuộn tròn (dx = 7..13, dz = 2..8, dy = 0..5) - rỗng bên trong
         for (int x = 7; x <= 13; x++) {
             for (int z = 2; z <= 8; z++) {
                 steps.add(new BuildStep(x, -1, z, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
                 boolean isShell = (x == 7 || x == 13 || z == 2 || z == 8);
                 for (int y = 0; y <= 5; y++) {
-                    // Thông sang đầu cáo (x = 7..9, z = 2, y = 0..2)
                     if (z == 2 && x >= 7 && x <= 9 && y <= 2) continue;
-                    // Thông sang đuôi cáo (x = 7, z = 6..7, y = 0..2)
                     if (x == 7 && z >= 6 && z <= 7 && y <= 2) continue;
-
                     if (y == 5 || isShell) {
                         steps.add(new BuildStep(x, y, z, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
                     }
@@ -668,18 +647,14 @@ public class BlueprintManager {
         }
         steps.add(new BuildStep(10, 4, 5, Material.SEA_LANTERN, null, null, BlockCategory.STRUCTURE));
 
-        // 5. Đuôi cáo cuộn vòng ra phía trước + chóp trắng có cửa ra vào (dx = 3..6, dz = 3..9, dy = 0..3)
         for (int x = 3; x <= 6; x++) {
             for (int z = 3; z <= 9; z++) {
                 Material floorMat = (z <= 5) ? Material.WHITE_CONCRETE : Material.ORANGE_CONCRETE;
                 steps.add(new BuildStep(x, -1, z, floorMat, null, null, BlockCategory.STRUCTURE));
                 boolean isShell = (x == 3 || x == 6 || z == 3 || z == 9);
                 for (int y = 0; y <= 3; y++) {
-                    // Thông từ thân vào gốc đuôi (x = 6, z = 6..7, y = 0..2)
                     if (x == 6 && z >= 6 && z <= 7 && y <= 2) continue;
-                    // Cửa ra vào ngay chóp trắng phía trước (x = 3, z = 4, y = 0..1)
                     if (x == 3 && z == 4 && y <= 1) continue;
-
                     if (y == 3 || isShell) {
                         Material tailMat = (z <= 5) ? Material.WHITE_CONCRETE : Material.ORANGE_CONCRETE;
                         steps.add(new BuildStep(x, y, z, tailMat, null, null, BlockCategory.STRUCTURE));
@@ -697,22 +672,18 @@ public class BlueprintManager {
     }
 
     // =========================================================================
-    // 9. NHÀ / TƯỢNG CHÓ SHIBA INU (KHUNG VỎ RỖNG - 96-99%)
+    // 9. NHÀ / TƯỢNG CHÓ SHIBA INU (KHUNG VỎ RỖNG)
     // =========================================================================
     private Blueprint buildShibaInuHouse() {
         List<BuildStep> steps = new ArrayList<>();
 
-        // 1. Thân chó Shiba nằm (dx = 4..12, dz = -3..3, dy = 0..5) - rỗng bên trong
         for (int x = 4; x <= 12; x++) {
             for (int z = -3; z <= 3; z++) {
                 steps.add(new BuildStep(x, -1, z, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
                 boolean isShell = (x == 4 || x == 12 || z == -3 || z == 3);
                 for (int y = 0; y <= 5; y++) {
-                    // Chừa cửa ra vào phía sau lưng (x = 12, z = 0, y = 0..1)
                     if (x == 12 && z == 0 && y <= 1) continue;
-                    // Chừa thông trần lên bên trong đầu chó (x = 5..8, z = -2..2, y = 5)
                     if (y == 5 && x >= 5 && x <= 8 && Math.abs(z) <= 2) continue;
-
                     if (y == 5 || isShell) {
                         Material mat = (x <= 5 && y <= 3 && Math.abs(z) <= 2) ? Material.WHITE_CONCRETE : Material.ORANGE_CONCRETE;
                         steps.add(new BuildStep(x, y, z, mat, null, null, BlockCategory.STRUCTURE));
@@ -723,18 +694,15 @@ public class BlueprintManager {
         steps.add(new BuildStep(12, 0, 0, Material.OAK_DOOR, BlockFace.WEST, "BOTTOM", BlockCategory.FUNCTIONAL));
         steps.add(new BuildStep(12, 1, 0, Material.OAK_DOOR, BlockFace.WEST, "TOP", BlockCategory.FUNCTIONAL));
 
-        // 2. Đầu chó Shiba (dx = 3..9, dz = -3..3, dy = 3..9) - rỗng bên trong
         for (int x = 3; x <= 9; x++) {
             for (int z = -3; z <= 3; z++) {
                 boolean isShell = (x == 3 || x == 9 || z == -3 || z == 3);
                 for (int y = 3; y <= 9; y++) {
                     if (y == 9 || isShell) {
                         Material mat = Material.ORANGE_CONCRETE;
-                        // Má trắng & hàm dưới trắng
                         if (y <= 5 && (x <= 5 || Math.abs(z) == 3 && x <= 6)) {
                             mat = Material.WHITE_CONCRETE;
                         }
-                        // Đốm trắng giữa trán & đôi mắt đen trên mặt trước (x = 3)
                         if (x == 3 && y == 6) {
                             if (z == 0) mat = Material.WHITE_CONCRETE;
                             else if (Math.abs(z) == 2) mat = Material.BLACK_CONCRETE;
@@ -749,7 +717,6 @@ public class BlueprintManager {
         }
         steps.add(new BuildStep(6, 8, 0, Material.SEA_LANTERN, null, null, BlockCategory.STRUCTURE));
 
-        // Hai tai nhọn trên đỉnh đầu (dx = 6..7, dy = 10..11)
         for (int earZ : new int[]{-3, 2}) {
             for (int x = 6; x <= 7; x++) {
                 for (int dz = 0; dz <= 1; dz++) {
@@ -759,7 +726,6 @@ public class BlueprintManager {
             }
         }
 
-        // Mõm trắng & mũi đen (dx = 1..2, dz = -1..1, dy = 4..5)
         for (int x = 1; x <= 2; x++) {
             for (int z = -1; z <= 1; z++) {
                 steps.add(new BuildStep(x, 4, z, Material.WHITE_CONCRETE, null, null, BlockCategory.STRUCTURE));
@@ -768,7 +734,6 @@ public class BlueprintManager {
             }
         }
 
-        // 3. Hai chân trước duỗi thẳng (dx = 1..3, dy = 0..1)
         for (int pawZ : new int[]{-3, -2, 2, 3}) {
             steps.add(new BuildStep(1, 0, pawZ, Material.WHITE_CONCRETE, null, null, BlockCategory.STRUCTURE));
             steps.add(new BuildStep(1, 1, pawZ, Material.WHITE_CONCRETE, null, null, BlockCategory.STRUCTURE));
@@ -778,7 +743,6 @@ public class BlueprintManager {
             steps.add(new BuildStep(3, 1, pawZ, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
         }
 
-        // 4. Hai chân sau hai bên hông (dx = 10..12, dz = -4 & 4, dy = 0..1)
         for (int backZ : new int[]{-4, 4}) {
             steps.add(new BuildStep(10, 0, backZ, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
             steps.add(new BuildStep(10, 1, backZ, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
@@ -788,7 +752,6 @@ public class BlueprintManager {
             steps.add(new BuildStep(12, 1, backZ, Material.WHITE_CONCRETE, null, null, BlockCategory.STRUCTURE));
         }
 
-        // 5. Đuôi cong chóp trắng phía sau (dx = 13..15, dz = -1..1, dy = 4..10)
         for (int z = -1; z <= 1; z++) {
             steps.add(new BuildStep(13, 4, z, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
             steps.add(new BuildStep(14, 5, z, Material.ORANGE_CONCRETE, null, null, BlockCategory.STRUCTURE));
@@ -806,12 +769,11 @@ public class BlueprintManager {
     }
 
     // =========================================================================
-    // 10. KHU CẮM TRẠI & LỐI ĐI SÂN VƯỜN (80-85%)
+    // 10. KHU CẮM TRẠI & LỐI ĐI SÂN VƯỜN
     // =========================================================================
     private Blueprint buildCampsiteGarden() {
         List<BuildStep> steps = new ArrayList<>();
 
-        // 1. Nền cỏ & Lối đi đất mòn trung tâm (dx = 2..18, dz = -9..9)
         for (int x = 2; x <= 18; x++) {
             for (int z = -9; z <= 9; z++) {
                 int pathCenterZ = (x >= 10) ? -1 : 0;
@@ -828,7 +790,6 @@ public class BlueprintManager {
             }
         }
 
-        // 2. Lều gỗ chữ A bên trái lối đi (dx = 5..9, dz = -7..-3)
         for (int x = 5; x <= 9; x++) {
             steps.add(new BuildStep(x, 0, -7, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
             steps.add(new BuildStep(x, 0, -3, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
@@ -844,14 +805,12 @@ public class BlueprintManager {
         steps.add(new BuildStep(7, 0, -5, Material.RED_BED, BlockFace.EAST, "FOOT", BlockCategory.FUNCTIONAL));
         steps.add(new BuildStep(5, 1, -5, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
 
-        // 3. Khu lửa trại & ghế gỗ nghỉ chân bên phải (dx = 4..8, dz = 4..8)
         steps.add(new BuildStep(6, -1, 6, Material.COARSE_DIRT, null, null, BlockCategory.STRUCTURE));
         steps.add(new BuildStep(6, 0, 6, Material.CAMPFIRE, null, null, BlockCategory.FUNCTIONAL));
         steps.add(new BuildStep(4, 0, 6, Material.OAK_STAIRS, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
         steps.add(new BuildStep(8, 0, 6, Material.OAK_STAIRS, BlockFace.WEST, "BOTTOM", BlockCategory.STRUCTURE));
         steps.add(new BuildStep(6, 0, 8, Material.OAK_STAIRS, BlockFace.NORTH, "BOTTOM", BlockCategory.STRUCTURE));
 
-        // 4. Đống rơm vàng (Hay Bales) & Bàn chế tạo
         steps.add(new BuildStep(11, 0, -5, Material.HAY_BLOCK, null, null, BlockCategory.STRUCTURE));
         steps.add(new BuildStep(11, 0, -4, Material.HAY_BLOCK, null, null, BlockCategory.STRUCTURE));
         steps.add(new BuildStep(12, 0, -5, Material.HAY_BLOCK, null, null, BlockCategory.STRUCTURE));
@@ -859,7 +818,6 @@ public class BlueprintManager {
         steps.add(new BuildStep(11, 0, 4, Material.CRAFTING_TABLE, null, null, BlockCategory.FUNCTIONAL));
         steps.add(new BuildStep(12, 0, 4, Material.CHEST, BlockFace.NORTH, null, BlockCategory.FUNCTIONAL));
 
-        // 5. Ao nước nhỏ có lá súng & mía ở cuối vườn trái (dx = 14..17, dz = -7..-4)
         for (int x = 14; x <= 17; x++) {
             for (int z = -7; z <= -4; z++) {
                 boolean isRim = (x == 14 || x == 17 || z == -7 || z == -4);
@@ -876,12 +834,10 @@ public class BlueprintManager {
         steps.add(new BuildStep(14, 0, -6, Material.SUGAR_CANE, null, null, BlockCategory.FLUID_AND_CROP));
         steps.add(new BuildStep(14, 1, -6, Material.SUGAR_CANE, null, null, BlockCategory.FLUID_AND_CROP));
 
-        // 6. Ba cột đèn đường gỗ sồi dọc lối đi
         addGardenLamp(steps, 4, -3, BlockFace.SOUTH);
         addGardenLamp(steps, 10, 3, BlockFace.NORTH);
         addGardenLamp(steps, 16, -3, BlockFace.SOUTH);
 
-        // 7. Bốn cây sồi & bụi hoa trang trí xung quanh
         addOakTree(steps, 3, -8);
         addOakTree(steps, 16, 6);
         addOakTree(steps, 18, -8);
@@ -923,5 +879,705 @@ public class BlueprintManager {
             }
         }
         steps.add(new BuildStep(x, 5, z, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+    }
+
+    // =========================================================================
+    // 11. BIỆT THỰ HIỆN ĐẠI 2 TẦNG 16x16 + 2 VƯỜN NÔNG TRẠI (VIDEO 1 - 100%)
+    // =========================================================================
+    private Blueprint buildModern16x16VillaWithGardens() {
+        List<BuildStep> steps = new ArrayList<>();
+
+        for (int x = 2; x <= 17; x++) {
+            for (int z = -8; z <= 7; z++) {
+                boolean isFrontCutout = (x <= 5 && z >= -2 && z <= 1);
+                if (isFrontCutout) {
+                    if (x >= 4) {
+                        steps.add(new BuildStep(x, -1, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                    }
+                    continue;
+                }
+
+                boolean isStairHole = (x >= 13 && x <= 15 && z >= 4 && z <= 6);
+                steps.add(new BuildStep(x, -1, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                if (!isStairHole) {
+                    steps.add(new BuildStep(x, 4, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                }
+                steps.add(new BuildStep(x, 8, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+
+                boolean isLeftWingFront = (x == 2 && z >= -8 && z <= -3);
+                boolean isRightWingFront = (x == 2 && z >= 2 && z <= 7);
+                boolean isCenterEntrance = (x == 6 && z >= -3 && z <= 2);
+                boolean isLeftWingInner = (z == -3 && x >= 2 && x <= 6);
+                boolean isRightWingInner = (z == 2 && x >= 2 && x <= 6);
+                boolean isLeftOuter = (z == -8);
+                boolean isRightOuter = (z == 7);
+                boolean isBackOuter = (x == 17);
+
+                boolean isPerimeter = isLeftWingFront || isRightWingFront || isCenterEntrance
+                        || isLeftWingInner || isRightWingInner || isLeftOuter || isRightOuter || isBackOuter;
+
+                boolean isPillar = ((x == 2 || x == 6) && (z == -8 || z == -3 || z == 2 || z == 7))
+                        || (x == 17 && (z == -8 || z == 7));
+
+                if (isPerimeter) {
+                    for (int y : new int[]{0, 1, 2, 3, 5, 6, 7}) {
+                        if (x == 6 && (z == -1 || z == 0) && (y == 0 || y == 1)) continue;
+
+                        if (isPillar) {
+                            steps.add(new BuildStep(x, y, z, Material.QUARTZ_PILLAR, null, null, BlockCategory.STRUCTURE));
+                        } else if (y == 0 || y == 5) {
+                            steps.add(new BuildStep(x, y, z, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
+                        } else {
+                            boolean isWindowY = (y == 1 || y == 2 || y == 6 || y == 7);
+                            boolean isWindowPos = (isLeftWingFront && (z == -6 || z == -5))
+                                    || (isRightWingFront && (z == 4 || z == 5))
+                                    || (isCenterEntrance && (z == -1 || z == 0) && y >= 5)
+                                    || ((isLeftWingInner || isRightWingInner) && (x == 3 || x == 4))
+                                    || ((isLeftOuter || isRightOuter) && (x >= 9 && x <= 13))
+                                    || (isBackOuter && ((z >= -5 && z <= -3) || (z >= 2 && z <= 4)));
+                            if (isWindowY && isWindowPos) {
+                                steps.add(new BuildStep(x, y, z, Material.GLASS_PANE, null, null, BlockCategory.STRUCTURE));
+                            } else {
+                                steps.add(new BuildStep(x, y, z, Material.SMOOTH_QUARTZ, null, null, BlockCategory.STRUCTURE));
+                            }
+                        }
+                    }
+                    steps.add(new BuildStep(x, 4, z, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
+                    steps.add(new BuildStep(x, 9, z, Material.SMOOTH_QUARTZ, null, null, BlockCategory.STRUCTURE));
+                }
+            }
+        }
+
+        for (int x = 1; x <= 18; x++) {
+            for (int z = -9; z <= 8; z++) {
+                boolean insideU = (x >= 2 && x <= 17 && z >= -8 && z <= 7 && !(x <= 5 && z >= -2 && z <= 1));
+                boolean inFrontCutout = (x <= 4 && z >= -1 && z <= 0);
+                if (insideU || inFrontCutout) continue;
+
+                boolean onEaveRing = (x == 1 && (z <= -2 || z >= 1))
+                        || (x == 18)
+                        || (z == -9)
+                        || (z == 8)
+                        || (x == 5 && z >= -2 && z <= 1)
+                        || ((z == -2 || z == 1) && x >= 1 && x <= 5);
+                if (onEaveRing) {
+                    steps.add(new BuildStep(x, 9, z, Material.SMOOTH_QUARTZ_SLAB, null, "BOTTOM", BlockCategory.STRUCTURE));
+                }
+            }
+        }
+        for (int x = 4; x <= 5; x++) {
+            for (int z = -2; z <= 1; z++) {
+                steps.add(new BuildStep(x, 4, z, Material.SMOOTH_QUARTZ_SLAB, null, "TOP", BlockCategory.STRUCTURE));
+            }
+        }
+        for (int[] c : new int[][]{{2, -8}, {2, -3}, {2, 2}, {2, 7}, {6, -8}, {6, 7}, {17, -8}, {17, 7}}) {
+            steps.add(new BuildStep(c[0], 9, c[1], Material.SEA_LANTERN, null, null, BlockCategory.STRUCTURE));
+        }
+
+        steps.add(new BuildStep(6, 0, -1, Material.OAK_DOOR, BlockFace.EAST, "BOTTOM", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(6, 1, -1, Material.OAK_DOOR, BlockFace.EAST, "TOP", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(6, 0, 0, Material.OAK_DOOR, BlockFace.EAST, "BOTTOM", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(6, 1, 0, Material.OAK_DOOR, BlockFace.EAST, "TOP", BlockCategory.FUNCTIONAL));
+
+        for (int i = 0; i < 4; i++) {
+            steps.add(new BuildStep(12 + i, i, 6, Material.OAK_STAIRS, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
+        }
+
+        steps.add(new BuildStep(15, 0, -1, Material.RED_BED, BlockFace.SOUTH, "HEAD", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(14, 0, -1, Material.RED_BED, BlockFace.SOUTH, "FOOT", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(15, 0, 0, Material.RED_BED, BlockFace.SOUTH, "HEAD", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(14, 0, 0, Material.RED_BED, BlockFace.SOUTH, "FOOT", BlockCategory.FUNCTIONAL));
+        for (int z = -2; z <= 1; z++) {
+            steps.add(new BuildStep(16, 0, z, Material.SMOOTH_QUARTZ, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(16, 1, z, Material.SMOOTH_QUARTZ_SLAB, null, "BOTTOM", BlockCategory.STRUCTURE));
+        }
+        steps.add(new BuildStep(16, 1, -2, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(16, 1, 1, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+
+        for (int z : new int[]{-5, -4, -3, 2, 3, 4}) {
+            for (int y = 0; y <= 2; y++) {
+                steps.add(new BuildStep(16, y, z, Material.BARREL, BlockFace.WEST, null, BlockCategory.FUNCTIONAL));
+            }
+        }
+        for (int z : new int[]{-7, 6}) {
+            steps.add(new BuildStep(16, 0, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(16, 1, z, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(16, 2, z, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+        }
+        for (int x = 11; x <= 13; x++) {
+            for (int z = -2; z <= 1; z++) {
+                steps.add(new BuildStep(x, 0, z, Material.RED_CARPET, null, null, BlockCategory.FUNCTIONAL));
+            }
+        }
+        for (int x = 4; x <= 6; x++) {
+            for (int z : new int[]{-6, -5, 4, 5}) {
+                steps.add(new BuildStep(x, 0, z, Material.GRAY_CARPET, null, null, BlockCategory.FUNCTIONAL));
+            }
+        }
+
+        for (int x = -4; x <= 1; x++) {
+            for (int z = -8; z <= 7; z++) {
+                boolean isLeftGarden = (z >= -8 && z <= -3);
+                boolean isRightGarden = (z >= 2 && z <= 7);
+                if (!isLeftGarden && !isRightGarden) continue;
+
+                boolean isBorder = (x == -4) || (z == -8) || (z == -3) || (z == 2) || (z == 7);
+                if (isBorder) {
+                    steps.add(new BuildStep(x, -1, z, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
+                } else if (x == -1 && (z == -6 || z == 5)) {
+                    steps.add(new BuildStep(x, -1, z, Material.WATER, null, null, BlockCategory.FLUID_AND_CROP));
+                    steps.add(new BuildStep(x, 0, z, Material.OAK_SLAB, null, "BOTTOM", BlockCategory.FUNCTIONAL));
+                } else {
+                    steps.add(new BuildStep(x, -1, z, Material.FARMLAND, null, null, BlockCategory.FUNCTIONAL));
+                    Material crop = isLeftGarden ? Material.POTATOES : Material.WHEAT;
+                    steps.add(new BuildStep(x, 0, z, crop, null, null, BlockCategory.FLUID_AND_CROP));
+                }
+            }
+        }
+        for (int x = 2; x <= 3; x++) {
+            for (int z = -2; z <= 1; z++) {
+                steps.add(new BuildStep(x, -1, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+            }
+        }
+        steps.add(new BuildStep(1, -1, -1, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+        steps.add(new BuildStep(1, -1, 0, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+        steps.add(new BuildStep(1, 0, -1, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(1, 0, 0, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+
+        for (int x = -4; x <= 18; x++) {
+            steps.add(new BuildStep(x, 0, -9, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(x, 0, 8, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+        }
+        for (int z = -9; z <= 8; z++) {
+            steps.add(new BuildStep(18, 0, z, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+        }
+
+        Map<Material, Integer> req = new LinkedHashMap<>();
+        req.put(Material.COBBLESTONE, 192);
+        req.put(Material.OAK_LOG, 128);
+        return new Blueprint("biet_thu_hien_dai", "Biệt Thự Hiện Đại 2 Tầng 16x16 + 2 Vườn", req, steps);
+    }
+
+    // =========================================================================
+    // 12. NHÀ GỖ CỔ ĐIỂN CHỮ L 2 TẦNG MÁI NGÓI DEEPSLATE (VIDEO 2 - 100%)
+    // =========================================================================
+    private Blueprint buildRusticLShapedCottage() {
+        List<BuildStep> steps = new ArrayList<>();
+
+        for (int x = 2; x <= 14; x++) {
+            for (int z = -5; z <= 5; z++) {
+                boolean isFrontRightCutout = (x <= 5 && z >= 2);
+                if (isFrontRightCutout) continue;
+
+                boolean isStairHole = (x >= 7 && x <= 10 && z == -4);
+                steps.add(new BuildStep(x, -1, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                if (!isStairHole) {
+                    steps.add(new BuildStep(x, 4, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                }
+                steps.add(new BuildStep(x, 8, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+
+                boolean isWall = (x == 2 && z <= 1)
+                        || (x == 6 && z >= 1)
+                        || (x == 14)
+                        || (z == -5)
+                        || (z == 1 && x <= 6)
+                        || (z == 5 && x >= 6);
+
+                boolean isPillar = ((x == 2 || x == 6 || x == 10 || x == 14) && z == -5)
+                        || ((x == 2 || x == 6) && z == 1)
+                        || ((x == 6 || x == 10 || x == 14) && z == 5)
+                        || (x == 14 && z == 0);
+
+                if (isWall) {
+                    for (int y : new int[]{0, 1, 2, 3, 5, 6, 7}) {
+                        if (x == 2 && z == -2 && (y == 0 || y == 1)) continue;
+
+                        if (isPillar) {
+                            steps.add(new BuildStep(x, y, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+                        } else if (y == 3 || y == 7) {
+                            steps.add(new BuildStep(x, y, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                        } else if (y <= 2) {
+                            boolean isWin1 = (y == 1 || y == 2) && (
+                                    (z == -5 && (x == 4 || x == 8 || x == 12))
+                                            || (z == 5 && (x == 8 || x == 12))
+                                            || (x == 14 && (z == -3 || z == -2 || z == 2 || z == 3))
+                                            || (x == 6 && z == 3)
+                            );
+                            steps.add(new BuildStep(x, y, z, isWin1 ? Material.GLASS_PANE : Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
+                        } else {
+                            boolean isWin2 = (y == 5 || y == 6) && (
+                                    (x == 2 && (z == -3 || z == -1))
+                                            || (z == -5 && (x == 4 || x == 8 || x == 12))
+                                            || (z == 5 && (x == 8 || x == 12))
+                                            || (x == 14 && (z == -3 || z == -2 || z == 2 || z == 3))
+                                            || (x == 6 && z == 3)
+                            );
+                            steps.add(new BuildStep(x, y, z, isWin2 ? Material.GLASS_PANE : Material.STRIPPED_OAK_LOG, null, null, BlockCategory.STRUCTURE));
+                        }
+                    }
+                    steps.add(new BuildStep(x, 4, z, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
+                }
+            }
+        }
+
+        steps.add(new BuildStep(2, 0, -2, Material.OAK_DOOR, BlockFace.EAST, "BOTTOM", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(2, 1, -2, Material.OAK_DOOR, BlockFace.EAST, "TOP", BlockCategory.FUNCTIONAL));
+        for (int z = -3; z <= -1; z++) {
+            steps.add(new BuildStep(1, -1, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+        }
+
+        for (int x = 3; x <= 13; x++) {
+            if (x != 6 && x != 10) {
+                steps.add(new BuildStep(x, 0, -6, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+            }
+        }
+        for (int x = 7; x <= 13; x++) {
+            if (x != 10) {
+                steps.add(new BuildStep(x, 0, 6, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+            }
+        }
+        steps.add(new BuildStep(2, 0, -4, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+        steps.add(new BuildStep(2, 0, 0, Material.OAK_LEAVES, null, null, BlockCategory.STRUCTURE));
+
+        for (int[] planter : new int[][]{{1, -3}, {1, -1}, {8, -6}, {12, -6}, {8, 6}, {12, 6}}) {
+            steps.add(new BuildStep(planter[0], 4, planter[1], Material.GRASS_BLOCK, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(planter[0], 5, planter[1], Material.POPPY, null, null, BlockCategory.FLUID_AND_CROP));
+        }
+        steps.add(new BuildStep(1, 6, -5, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(1, 6, 1, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(6, 6, 6, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+
+        for (int i = 0; i < 4; i++) {
+            steps.add(new BuildStep(7 + i, i, -4, Material.OAK_STAIRS, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
+        }
+        steps.add(new BuildStep(3, 5, -3, Material.RED_BED, BlockFace.WEST, "HEAD", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(4, 5, -3, Material.RED_BED, BlockFace.WEST, "FOOT", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(3, 5, -2, Material.RED_BED, BlockFace.WEST, "HEAD", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(4, 5, -2, Material.RED_BED, BlockFace.WEST, "FOOT", BlockCategory.FUNCTIONAL));
+        for (int x = 5; x <= 6; x++) {
+            for (int z = -3; z <= -2; z++) {
+                steps.add(new BuildStep(x, 5, z, Material.RED_CARPET, null, null, BlockCategory.FUNCTIONAL));
+            }
+        }
+        for (int z = 2; z <= 4; z++) {
+            steps.add(new BuildStep(13, 5, z, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(13, 6, z, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+        }
+        steps.add(new BuildStep(12, 5, 4, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+        steps.add(new BuildStep(11, 5, 4, Material.ANVIL, BlockFace.WEST, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(13, 7, 3, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+
+        for (int step = 0; step <= 4; step++) {
+            int zLeft = -6 + step;
+            int zRight = 2 - step;
+            int yRoof = 8 + step;
+            for (int x = 1; x <= 15; x++) {
+                boolean isGableEdge = (x == 1 || x == 15);
+                Material stairMat = isGableEdge ? Material.SPRUCE_STAIRS : Material.DEEPSLATE_TILE_STAIRS;
+                if (step < 4) {
+                    steps.add(new BuildStep(x, yRoof, zLeft, stairMat, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
+                    steps.add(new BuildStep(x, yRoof, zRight, stairMat, BlockFace.NORTH, "BOTTOM", BlockCategory.STRUCTURE));
+                } else {
+                    Material ridgeMat = isGableEdge ? Material.SPRUCE_SLAB : Material.DEEPSLATE_TILE_SLAB;
+                    steps.add(new BuildStep(x, yRoof, -2, ridgeMat, null, "BOTTOM", BlockCategory.STRUCTURE));
+                }
+                if (x == 2 || x == 14) {
+                    for (int fillZ = zLeft + 1; fillZ <= zRight - 1; fillZ++) {
+                        steps.add(new BuildStep(x, yRoof, fillZ, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                    }
+                }
+            }
+        }
+
+        for (int step = 0; step <= 4; step++) {
+            int xFront = 5 + step;
+            int xBack = 15 - step;
+            int yRoof = 8 + step;
+            for (int z = 1; z <= 6; z++) {
+                boolean isRightEdge = (z == 6);
+                Material stairMat = isRightEdge ? Material.SPRUCE_STAIRS : Material.DEEPSLATE_TILE_STAIRS;
+                if (step < 4) {
+                    steps.add(new BuildStep(xFront, yRoof, z, stairMat, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
+                    steps.add(new BuildStep(xBack, yRoof, z, stairMat, BlockFace.WEST, "BOTTOM", BlockCategory.STRUCTURE));
+                } else {
+                    Material ridgeMat = isRightEdge ? Material.SPRUCE_SLAB : Material.DEEPSLATE_TILE_SLAB;
+                    steps.add(new BuildStep(10, yRoof, z, ridgeMat, null, "BOTTOM", BlockCategory.STRUCTURE));
+                }
+                if (z == 5) {
+                    for (int fillX = xFront + 1; fillX <= xBack - 1; fillX++) {
+                        steps.add(new BuildStep(fillX, yRoof, z, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                    }
+                }
+            }
+        }
+
+        for (int y = 9; y <= 13; y++) {
+            steps.add(new BuildStep(12, y, 3, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(13, y, 3, Material.STONE_BRICKS, null, null, BlockCategory.STRUCTURE));
+        }
+        steps.add(new BuildStep(12, 14, 3, Material.CAMPFIRE, null, null, BlockCategory.FUNCTIONAL));
+
+        Map<Material, Integer> req = new LinkedHashMap<>();
+        req.put(Material.OAK_LOG, 128);
+        req.put(Material.COBBLESTONE, 192);
+        return new Blueprint("nha_go_co_dien", "Nhà Gỗ Cổ Điển Chữ L 2 Tầng Mái Ngói", req, steps);
+    }
+
+    // =========================================================================
+    // 13. SIÊU NHÀ TRÊN CÂY SINH TỒN (ULTIMATE TREEHOUSE - FULL NỘI THẤT + VƯỜN)
+    // =========================================================================
+    private Blueprint buildUltimateTreehouse() {
+        List<BuildStep> steps = new ArrayList<>();
+        Material chainMat = resolveChainMaterial();
+
+        // Tâm thân cây đặt tại cx = 14, cz = 0; sàn nhà ở y = 21
+        int cx = 14, cz = 0;
+        int floorY = 21;
+
+        // 1. Thân cây rỗng lõi 4x4 (x = 13..16, z = -2..1) cao từ y = 0 lên tới y = 36
+        for (int y = 0; y <= 36; y++) {
+            for (int x = 13; x <= 16; x++) {
+                for (int z = -2; z <= 1; z++) {
+                    boolean isWall = (x == 13 || x == 16 || z == -2 || z == 1);
+                    if (!isWall) continue;
+                    // Cửa vào lõi thân cây ở mặt đất (x = 13, z = -1..0, y = 0..1)
+                    if (x == 13 && (z == -1 || z == 0) && (y == 0 || y == 1)) continue;
+                    steps.add(new BuildStep(x, y, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+                }
+            }
+            // Trục thang leo (Ladder) bên trong lõi thân cây lên tới sàn y = 21
+            if (y >= 0 && y <= floorY) {
+                steps.add(new BuildStep(15, y, 0, Material.LADDER, BlockFace.WEST, null, BlockCategory.FUNCTIONAL));
+            }
+        }
+        // Rễ cây loe tự nhiên ở chân thân (y = 0..2)
+        for (int[] root : new int[][]{{12, -2}, {12, 1}, {17, -2}, {17, 1}, {13, -3}, {16, -3}, {13, 2}, {16, 2}}) {
+            steps.add(new BuildStep(root[0], 0, root[1], Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(root[0], 1, root[1], Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+        }
+
+        // 2. Cầu thang xoắn ốc quanh thân cây từ y = 0 lên tới sàn y = 21 (bán kính 2 block quanh thân)
+        List<int[]> spiralRing = new ArrayList<>();
+        for (int x = 11; x <= 18; x++) spiralRing.add(new int[]{x, -4, 0}); // EAST
+        for (int z = -3; z <= 3; z++) spiralRing.add(new int[]{18, z, 1});   // SOUTH
+        for (int x = 17; x >= 11; x--) spiralRing.add(new int[]{x, 3, 2});   // WEST
+        for (int z = 2; z >= -3; z--) spiralRing.add(new int[]{11, z, 3});   // NORTH
+
+        for (int stepIdx = 0; stepIdx <= 41; stepIdx++) {
+            int y = stepIdx / 2;
+            if (y > floorY) break;
+            int[] pt = spiralRing.get(stepIdx % spiralRing.size());
+            int sx = pt[0], sz = pt[1], dir = pt[2];
+
+            int ix = sx + (sx == 11 ? 1 : (sx == 18 ? -1 : 0));
+            int iz = sz + (sz == -4 ? 1 : (sz == 3 ? -1 : 0));
+
+            boolean isCornerLanding = (sx == 11 || sx == 18) && (sz == -4 || sz == 3);
+            if (isCornerLanding) {
+                steps.add(new BuildStep(sx, y, sz, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(ix, y, iz, Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(sx, y + 1, sz, Material.SPRUCE_FENCE, null, null, BlockCategory.FUNCTIONAL));
+                steps.add(new BuildStep(sx, y + 2, sz, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+            } else {
+                BlockFace stairFace = switch (dir) {
+                    case 0 -> BlockFace.EAST;
+                    case 1 -> BlockFace.SOUTH;
+                    case 2 -> BlockFace.WEST;
+                    default -> BlockFace.NORTH;
+                };
+                steps.add(new BuildStep(sx, y, sz, Material.OAK_STAIRS, stairFace, "BOTTOM", BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(ix, y, iz, Material.OAK_STAIRS, stairFace, "BOTTOM", BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(sx, y + 1, sz, Material.SPRUCE_FENCE, null, null, BlockCategory.FUNCTIONAL));
+            }
+        }
+
+        // 3. Mặt bằng sàn nhà 3 gian trên cao (y = 21)
+        for (int x = 10; x <= 19; x++) {
+            for (int z = -12; z <= 11; z++) {
+                boolean inCenter = (z >= -5 && z <= 4);
+                boolean inWings = (x >= 11 && x <= 18 && (z <= -5 || z >= 4));
+                if (!inCenter && !inWings) continue;
+
+                // Chừa lỗ thang leo bên trong thân cây
+                if (x >= 14 && x <= 15 && z >= -1 && z <= 0) continue;
+
+                boolean isBeam = (z == -12 || z == -5 || z == 4 || z == 11)
+                        || (inCenter && (x == 10 || x == 19))
+                        || (inWings && (x == 11 || x == 18));
+                steps.add(new BuildStep(x, floorY, z, isBeam ? Material.OAK_LOG : Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+            }
+        }
+
+        // 4. Tường & Cột 3 gian (y = 22..26, trần dầm ở y = 26)
+        int[][] pillars = {
+                {10, -5}, {10, 4}, {19, -5}, {19, 4},
+                {11, -12}, {18, -12}, {11, 11}, {18, 11}
+        };
+        for (int[] p : pillars) {
+            for (int y = floorY + 1; y <= floorY + 5; y++) {
+                steps.add(new BuildStep(p[0], y, p[1], Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            }
+        }
+
+        for (int x = 10; x <= 19; x++) {
+            steps.add(new BuildStep(x, floorY + 5, -5, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(x, floorY + 5, 4, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+        }
+        for (int z = -5; z <= 4; z++) {
+            steps.add(new BuildStep(10, floorY + 5, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(19, floorY + 5, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+        }
+        for (int x = 11; x <= 18; x++) {
+            steps.add(new BuildStep(x, floorY + 5, -12, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(x, floorY + 5, 11, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+        }
+        for (int z = -12; z <= -5; z++) {
+            steps.add(new BuildStep(11, floorY + 5, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(18, floorY + 5, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+        }
+        for (int z = 4; z <= 11; z++) {
+            steps.add(new BuildStep(11, floorY + 5, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(18, floorY + 5, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+        }
+
+        for (int y = floorY + 1; y <= floorY + 4; y++) {
+            Material baseMat = (y == floorY + 1) ? Material.STRIPPED_OAK_LOG : Material.OAK_PLANKS;
+            for (int z = -4; z <= 3; z++) {
+                if (z >= -1 && z <= 1 && y <= floorY + 3) {
+                    if (y == floorY + 3 && (z == -1 || z == 1)) {
+                        steps.add(new BuildStep(10, y, z, Material.OAK_STAIRS, z == -1 ? BlockFace.SOUTH : BlockFace.NORTH, "TOP", BlockCategory.STRUCTURE));
+                    }
+                    continue;
+                }
+                if ((z == -3 || z == 2) && (y == floorY + 2 || y == floorY + 3)) {
+                    steps.add(new BuildStep(10, y, z, Material.GLASS_PANE, null, null, BlockCategory.STRUCTURE));
+                } else {
+                    steps.add(new BuildStep(10, y, z, baseMat, null, null, BlockCategory.STRUCTURE));
+                }
+            }
+            for (int z = -4; z <= 3; z++) {
+                if ((z == -2 || z == -1 || z == 1 || z == 2) && (y == floorY + 2 || y == floorY + 3)) {
+                    steps.add(new BuildStep(19, y, z, Material.GLASS_PANE, null, null, BlockCategory.STRUCTURE));
+                } else {
+                    steps.add(new BuildStep(19, y, z, baseMat, null, null, BlockCategory.STRUCTURE));
+                }
+            }
+            for (int z : new int[]{-5, 4}) {
+                for (int x = 12; x <= 17; x++) {
+                    if ((x == 14 || x == 15) && y <= floorY + 3) continue;
+                    steps.add(new BuildStep(x, y, z, baseMat, null, null, BlockCategory.STRUCTURE));
+                }
+            }
+
+            for (int z : new int[]{-12, 11}) {
+                for (int x = 12; x <= 17; x++) {
+                    if ((x == 14 || x == 15) && (y == floorY + 2 || y == floorY + 3)) {
+                        steps.add(new BuildStep(x, y, z, Material.GLASS_PANE, null, null, BlockCategory.STRUCTURE));
+                    } else {
+                        steps.add(new BuildStep(x, y, z, baseMat, null, null, BlockCategory.STRUCTURE));
+                    }
+                }
+            }
+            for (int x : new int[]{11, 18}) {
+                for (int z : new int[]{-10, -9, -8, -7, -6, 5, 6, 7, 8, 9, 10}) {
+                    boolean isWin = ((z == -9 || z == -8 || z == 7 || z == 8) && (y == floorY + 2 || y == floorY + 3));
+                    steps.add(new BuildStep(x, y, z, isWin ? Material.GLASS_PANE : baseMat, null, null, BlockCategory.STRUCTURE));
+                }
+            }
+        }
+
+        for (int z : new int[]{-10, -7, -4, 3, 6, 9}) {
+            int wx = (z >= -4 && z <= 3) ? 9 : 10;
+            steps.add(new BuildStep(wx, floorY + 3, z, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        }
+
+        // 5. Ban công mặt tiền + 2 Vườn treo Lúa Mì (trái) & Cà Rốt (phải)
+        for (int x = 6; x <= 9; x++) {
+            for (int z = -4; z <= 3; z++) {
+                boolean isRim = (x == 6);
+                steps.add(new BuildStep(x, floorY, z, isRim ? Material.OAK_LOG : Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                if (isRim && Math.abs(z) >= 2) {
+                    steps.add(new BuildStep(x, floorY + 1, z, Material.OAK_FENCE, null, null, BlockCategory.FUNCTIONAL));
+                }
+            }
+        }
+        for (int tableZ : new int[]{-3, 2}) {
+            steps.add(new BuildStep(8, floorY + 1, tableZ, Material.OAK_FENCE, null, null, BlockCategory.FUNCTIONAL));
+            steps.add(new BuildStep(8, floorY + 2, tableZ, Material.OAK_PRESSURE_PLATE, null, null, BlockCategory.FUNCTIONAL));
+            steps.add(new BuildStep(8, floorY + 1, tableZ - 1, Material.SPRUCE_STAIRS, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(8, floorY + 1, tableZ + 1, Material.SPRUCE_STAIRS, BlockFace.NORTH, "BOTTOM", BlockCategory.STRUCTURE));
+        }
+
+        for (int x = 6; x <= 10; x++) {
+            for (int z = -12; z <= 11; z++) {
+                boolean isLeft = (z >= -12 && z <= -5);
+                boolean isRight = (z >= 4 && z <= 11);
+                if (!isLeft && !isRight) continue;
+
+                boolean isBorder = (x == 6) || (z == -12) || (z == -5) || (z == 4) || (z == 11);
+                if (isBorder) {
+                    steps.add(new BuildStep(x, floorY, z, Material.OAK_LOG, null, null, BlockCategory.STRUCTURE));
+                    steps.add(new BuildStep(x, floorY + 1, z, Material.OAK_FENCE, null, null, BlockCategory.FUNCTIONAL));
+                    if ((x == 6 && (z == -12 || z == -5 || z == 4 || z == 11))) {
+                        steps.add(new BuildStep(x, floorY + 2, z, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+                    }
+                } else if (x == 8 && (z == -8 || z == 7)) {
+                    steps.add(new BuildStep(x, floorY, z, Material.WATER, null, null, BlockCategory.FLUID_AND_CROP));
+                    steps.add(new BuildStep(x, floorY + 1, z, Material.OAK_SLAB, null, "BOTTOM", BlockCategory.FUNCTIONAL));
+                } else {
+                    steps.add(new BuildStep(x, floorY, z, Material.FARMLAND, null, null, BlockCategory.FUNCTIONAL));
+                    steps.add(new BuildStep(x, floorY + 1, z, isLeft ? Material.WHEAT : Material.CARROTS, null, null, BlockCategory.FLUID_AND_CROP));
+                }
+            }
+        }
+
+        // 6. Hệ mái chữ A đa tầng
+        for (int step = 0; step <= 5; step++) {
+            int zL = -6 + step;
+            int zR = 5 - step;
+            int yR = floorY + 5 + step;
+            for (int x = 9; x <= 20; x++) {
+                boolean isFrame = (x == 9 || x == 20);
+                Material stairMat = isFrame ? Material.STONE_BRICK_STAIRS : Material.SPRUCE_STAIRS;
+                if (zL < zR) {
+                    steps.add(new BuildStep(x, yR, zL, stairMat, BlockFace.SOUTH, "BOTTOM", BlockCategory.STRUCTURE));
+                    steps.add(new BuildStep(x, yR, zR, stairMat, BlockFace.NORTH, "BOTTOM", BlockCategory.STRUCTURE));
+                }
+                if (x == 10 || x == 19) {
+                    for (int fz = zL + 1; fz <= zR - 1; fz++) {
+                        boolean isGableWin = (fz == -1 || fz == 0) && (step >= 1 && step <= 3);
+                        steps.add(new BuildStep(x, yR, fz, isGableWin ? Material.GLASS_PANE : Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                    }
+                }
+            }
+        }
+        for (int x = 9; x <= 20; x++) {
+            boolean isFrame = (x == 9 || x == 20);
+            Material slabMat = isFrame ? Material.STONE_BRICK_SLAB : Material.SPRUCE_SLAB;
+            steps.add(new BuildStep(x, floorY + 11, -1, slabMat, null, "BOTTOM", BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(x, floorY + 11, 0, slabMat, null, "BOTTOM", BlockCategory.STRUCTURE));
+        }
+
+        for (int step = 0; step <= 4; step++) {
+            int xF = 10 + step;
+            int xB = 19 - step;
+            int yR = floorY + 5 + step;
+            for (int z = -13; z <= 12; z++) {
+                if (z >= -4 && z <= 3) continue;
+                boolean isOuterFrame = (z == -13 || z == 12);
+                Material stairMat = isOuterFrame ? Material.STONE_BRICK_STAIRS : Material.SPRUCE_STAIRS;
+                steps.add(new BuildStep(xF, yR, z, stairMat, BlockFace.EAST, "BOTTOM", BlockCategory.STRUCTURE));
+                steps.add(new BuildStep(xB, yR, z, stairMat, BlockFace.WEST, "BOTTOM", BlockCategory.STRUCTURE));
+
+                if (z == -12 || z == 11) {
+                    for (int fx = xF + 1; fx <= xB - 1; fx++) {
+                        boolean isWingWin = (fx == 14 || fx == 15) && (step >= 1 && step <= 2);
+                        steps.add(new BuildStep(fx, yR, z, isWingWin ? Material.GLASS_PANE : Material.OAK_PLANKS, null, null, BlockCategory.STRUCTURE));
+                    }
+                }
+            }
+        }
+        for (int z = -13; z <= 12; z++) {
+            if (z >= -4 && z <= 3) continue;
+            boolean isOuterFrame = (z == -13 || z == 12);
+            Material slabMat = isOuterFrame ? Material.STONE_BRICK_SLAB : Material.SPRUCE_SLAB;
+            steps.add(new BuildStep(14, floorY + 10, z, slabMat, null, "BOTTOM", BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(15, floorY + 10, z, slabMat, null, "BOTTOM", BlockCategory.STRUCTURE));
+        }
+
+        // 7. Tán lá khổng lồ bên trên (y = 33..38) + Dây xích & Đèn lồng rủ xuống quanh hiên
+        int canopyBaseY = 33;
+        int[] radii = {14, 13, 11, 8, 5};
+        for (int layer = 0; layer < radii.length; layer++) {
+            int r = radii[layer];
+            int y = canopyBaseY + layer;
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    double dist = Math.sqrt(dx * dx + dz * dz);
+                    if (dist <= r + 0.35) {
+                        if (layer == 0 && dist < 8.5) continue;
+                        Material leafMat = ((dx + dz + layer) % 4 == 0) ? Material.AZALEA_LEAVES : Material.OAK_LEAVES;
+                        steps.add(new BuildStep(cx + dx, y, cz + dz, leafMat, null, null, BlockCategory.STRUCTURE));
+                    }
+                }
+            }
+        }
+
+        int[][] hangingLanterns = {
+                {3, -7, 3}, {4, -2, 2}, {4, 3, 3}, {6, 9, 2}, {10, 12, 3},
+                {16, 13, 2}, {22, 9, 3}, {25, 3, 2}, {25, -4, 3}, {21, -10, 2},
+                {15, -13, 3}, {9, -11, 2}
+        };
+        for (int[] hl : hangingLanterns) {
+            int lx = hl[0], lz = hl[1], len = hl[2];
+            for (int i = 1; i <= len; i++) {
+                steps.add(new BuildStep(lx, canopyBaseY - i, lz, chainMat, null, null, BlockCategory.FUNCTIONAL));
+            }
+            steps.add(new BuildStep(lx, canopyBaseY - len - 1, lz, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        }
+
+        // 8. FULL NỘI THẤT 3 GIAN (CHỪA SẴN Ô TRỐNG CHO GIÁ TREO GIÁP CỦA BẠN)
+        for (int x = 13; x <= 16; x++) {
+            steps.add(new BuildStep(x, floorY + 1, -11, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(x, floorY + 2, -11, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+        }
+        for (int z = -10; z <= -8; z++) {
+            steps.add(new BuildStep(12, floorY + 1, z, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(12, floorY + 2, z, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(17, floorY + 1, z, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(17, floorY + 2, z, Material.BOOKSHELF, null, null, BlockCategory.STRUCTURE));
+        }
+        steps.add(new BuildStep(15, floorY + 1, -9, Material.ENCHANTING_TABLE, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(14, floorY + 3, -11, Material.ENDER_CHEST, BlockFace.SOUTH, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 3, -8, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(17, floorY + 3, -8, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+
+        steps.add(new BuildStep(11, floorY + 1, -4, Material.BARREL, BlockFace.UP, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 1, -4, Material.BARREL, BlockFace.UP, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(11, floorY + 2, -4, Material.ANVIL, BlockFace.SOUTH, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 2, -4, Material.GRINDSTONE, BlockFace.SOUTH, null, BlockCategory.FUNCTIONAL));
+
+        for (int yOff = 1; yOff <= 3; yOff++) {
+            steps.add(new BuildStep(11, floorY + yOff, 2, Material.CHEST, BlockFace.SOUTH, null, BlockCategory.FUNCTIONAL));
+            steps.add(new BuildStep(11, floorY + yOff, 3, Material.CHEST, BlockFace.SOUTH, null, BlockCategory.FUNCTIONAL));
+            steps.add(new BuildStep(18, floorY + yOff, -4, Material.CHEST, BlockFace.WEST, null, BlockCategory.FUNCTIONAL));
+            steps.add(new BuildStep(18, floorY + yOff, -3, Material.CHEST, BlockFace.WEST, null, BlockCategory.FUNCTIONAL));
+        }
+
+        steps.add(new BuildStep(17, floorY + 1, 9, Material.RED_BED, BlockFace.WEST, "HEAD", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(16, floorY + 1, 9, Material.RED_BED, BlockFace.WEST, "FOOT", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(17, floorY + 1, 10, Material.RED_BED, BlockFace.WEST, "HEAD", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(16, floorY + 1, 10, Material.RED_BED, BlockFace.WEST, "FOOT", BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(17, floorY + 1, 8, Material.BARREL, BlockFace.UP, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(17, floorY + 2, 8, Material.LANTERN, null, null, BlockCategory.FUNCTIONAL));
+        for (int x = 14; x <= 16; x++) {
+            for (int z = 8; z <= 10; z++) {
+                if (x >= 16 && z >= 9) continue;
+                steps.add(new BuildStep(x, floorY + 1, z, Material.RED_CARPET, null, null, BlockCategory.FUNCTIONAL));
+            }
+        }
+
+        // Kệ ngăn phòng (x = 13..16, z = 7) — ô (16, floorY + 3, 7) để trống sẵn cho Armor Stand
+        for (int yOff = 1; yOff <= 4; yOff++) {
+            steps.add(new BuildStep(13, floorY + yOff, 7, Material.BARREL, BlockFace.SOUTH, null, BlockCategory.FUNCTIONAL));
+        }
+        for (int x = 14; x <= 16; x++) {
+            steps.add(new BuildStep(x, floorY + 2, 7, Material.SPRUCE_SLAB, null, "TOP", BlockCategory.STRUCTURE));
+            steps.add(new BuildStep(x, floorY + 4, 7, Material.SPRUCE_SLAB, null, "TOP", BlockCategory.STRUCTURE));
+        }
+        steps.add(new BuildStep(14, floorY + 3, 7, Material.CHEST, BlockFace.SOUTH, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(15, floorY + 3, 7, Material.SEA_PICKLE, null, null, BlockCategory.FUNCTIONAL));
+
+        steps.add(new BuildStep(12, floorY + 1, 10, Material.SMITHING_TABLE, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 1, 9, Material.FLETCHING_TABLE, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 1, 8, Material.CRAFTING_TABLE, null, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 1, 7, Material.FURNACE, BlockFace.EAST, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 2, 7, Material.BLAST_FURNACE, BlockFace.EAST, null, BlockCategory.FUNCTIONAL));
+        steps.add(new BuildStep(12, floorY + 3, 7, Material.SMOKER, BlockFace.EAST, null, BlockCategory.FUNCTIONAL));
+
+        Map<Material, Integer> req = new LinkedHashMap<>();
+        req.put(Material.OAK_LOG, 320);
+        req.put(Material.COBBLESTONE, 128);
+        return new Blueprint("nha_tren_cay", "Siêu Nhà Trên Cây Sinh Tồn (Full Nội Thất)", req, steps);
     }
 }

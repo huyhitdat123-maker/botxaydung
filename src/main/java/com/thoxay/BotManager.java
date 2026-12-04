@@ -51,7 +51,6 @@ public class BotManager implements Listener {
         public BuilderSession(UUID ownerUuid, Villager npc) {
             this.ownerUuid = ownerUuid;
             this.npc = npc;
-            // Rương đôi 54 ô (6 hàng x 9 cột)
             this.storage = Bukkit.createInventory(
                     null,
                     54,
@@ -110,7 +109,6 @@ public class BotManager implements Listener {
         return session;
     }
 
-    // Xây luôn không cần kiếm nguyên liệu
     public void startBuildTask(Player owner, String blueprintId) {
         BlueprintManager.Blueprint bp = blueprintManager.getBlueprint(blueprintId);
         if (bp == null) {
@@ -132,10 +130,9 @@ public class BotManager implements Listener {
         session.stuckTicks = 0;
         session.state = BotState.BUILDING;
 
-        owner.sendMessage(Component.text("🏗 Bot bắt đầu xây ngay lập tức: " + bp.displayName + " (miễn phí nguyên liệu)!", NamedTextColor.AQUA, TextDecoration.BOLD));
+        owner.sendMessage(Component.text("🏗 Bot bắt đầu xây ngay lập tức: " + bp.displayName + " (" + bp.steps.size() + " block)!", NamedTextColor.AQUA, TextDecoration.BOLD));
     }
 
-    // Sai bot đi đào quặng / tài nguyên (hỗ trợ số lượng lớn tới 3456 = đầy rương đôi)
     public void startGatherOnlyTask(Player owner, Material rewardMat, int amount) {
         BuilderSession session = getSession(owner.getUniqueId());
         if (session == null) {
@@ -238,7 +235,6 @@ public class BotManager implements Listener {
         equipToolFor(session.npc, rewardMat);
         session.npc.customName(Component.text("⛏ Đang đào " + formatMatName(rewardMat) + " (còn " + session.gatherRemaining + ")", NamedTextColor.YELLOW));
 
-        // Kiểm tra block quặng mục tiêu hiện tại
         if (session.currentResourceBlock != null) {
             Block b = session.currentResourceBlock.getBlock();
             if (!matchesOreBlock(b.getType(), rewardMat)) {
@@ -247,11 +243,9 @@ public class BotManager implements Listener {
             }
         }
 
-        // Quét tìm quặng thật trong lòng đất (từ đáy thế giới Y=-64 lên tới mặt đất, bán kính 32 block)
         if (session.currentResourceBlock == null) {
             Block found = findNearestOreBlock(session.npc.getLocation(), rewardMat, 32);
             if (found == null) {
-                // Nếu khu vực/thế giới hiện tại không có loại quặng đó, bot tự đào sâu và thu thập tốc độ cao
                 session.npc.swingMainHand();
                 World w = session.npc.getWorld();
                 Location fxLoc = session.npc.getLocation().add(0, 1, 0);
@@ -276,36 +270,33 @@ public class BotManager implements Listener {
         double dist = session.npc.getLocation().distance(targetLoc);
 
         if (dist <= 4.2) {
-            // Đào cả mạch quặng xung quanh (tối đa 3 block/tick cho cực nhanh)
             List<Block> vein = findVeinBlocks(session.currentResourceBlock.getBlock(), rewardMat, 3);
             session.npc.getPathfinder().stopPathfinding();
             session.npc.lookAt(targetLoc);
             session.npc.swingMainHand();
 
             World w = targetLoc.getWorld();
-            int totalCollected = 0;
             for (Block ore : vein) {
-                if (session.gatherRemaining - totalCollected <= 0) break;
+                if (session.gatherRemaining <= 0) break;
+                Material dropMat = (rewardMat == Material.OAK_LOG && ore.getType().name().endsWith("_LOG"))
+                        ? ore.getType()
+                        : rewardMat;
+
                 if (w != null) {
                     Location bLoc = ore.getLocation().add(0.5, 0.5, 0.5);
                     w.spawnParticle(Particle.BLOCK, bLoc, 10, 0.25, 0.25, 0.25, ore.getBlockData());
                     w.playSound(bLoc, ore.getBlockSoundGroup().getBreakSound(), 0.85f, 1.05f);
                 }
                 ore.setType(Material.AIR);
-                totalCollected++;
-            }
 
-            if (totalCollected > 0) {
-                int toGive = Math.min(totalCollected, session.gatherRemaining);
-                int added = addMaterialToStorage(session.storage, rewardMat, toGive);
+                int added = addMaterialToStorage(session.storage, dropMat, 1);
                 session.gatherRemaining -= added;
             }
 
             session.currentResourceBlock = null;
             session.stuckTicks = 0;
-            owner.sendActionBar(Component.text("⛏ [Thợ Xây] Đã đào " + formatMatName(rewardMat) + " — Còn lại: " + session.gatherRemaining, NamedTextColor.YELLOW));
+            owner.sendActionBar(Component.text("⛏ [Thợ Xây] Đã thu thập " + formatMatName(rewardMat) + " — Còn lại: " + session.gatherRemaining, NamedTextColor.YELLOW));
         } else {
-            // Nếu quặng nằm sâu dưới lòng đất hoặc bị kẹt đường, dịch chuyển bot tới thẳng mạch quặng để đào ngay
             session.npc.getPathfinder().moveTo(targetLoc, 1.6);
             if (Math.abs(session.npc.getLocation().getY() - targetLoc.getY()) > 4.0
                     || session.npc.getLocation().distanceSquared(session.lastLocation) < 0.05) {
@@ -346,8 +337,8 @@ public class BotManager implements Listener {
             return;
         }
 
-        // Đặt 5 block mỗi lượt tick để xây nhà & lâu đài cực nhanh
-        int blocksPerBatch = 5;
+        // Đặt 12 block mỗi lượt tick để xây cả Siêu Nhà Trên Cây trong ~40 giây mà không tụt TPS
+        int blocksPerBatch = 12;
         BlueprintManager.BuildStep lastStep = null;
         Location lastPlaceLoc = null;
 
@@ -438,10 +429,6 @@ public class BotManager implements Listener {
         }
     }
 
-    // =========================================================================
-    // TÌM QUẶNG TỪ ĐÁY THẾ GIỚI (-64) TỚI MẶT ĐẤT & ĐÀO THEO MẠCH
-    // =========================================================================
-
     private Block findNearestOreBlock(Location center, Material rewardMat, int radius) {
         World w = center.getWorld();
         if (w == null) return null;
@@ -494,7 +481,6 @@ public class BotManager implements Listener {
 
     private Location prepareSafeMiningSpot(Location oreLoc) {
         Block oreBlock = oreLoc.getBlock();
-        // Dọn 2 ô trống bên cạnh mạch quặng để bot đứng đào tự nhiên không bị ngạt trong đá
         Block foot = oreBlock.getRelative(1, 0, 0);
         Block head = oreBlock.getRelative(1, 1, 0);
         if (foot.getType().isSolid() && foot.getType() != Material.BEDROCK) foot.setType(Material.AIR);

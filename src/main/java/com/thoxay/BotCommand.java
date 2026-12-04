@@ -1,3 +1,4 @@
+// Plugin Thợ Xây AI - BotCommand.java (Paper 1.21.11 / Java 21)
 package com.thoxay;
 
 import net.kyori.adventure.text.Component;
@@ -52,7 +53,7 @@ public class BotCommand implements CommandExecutor, TabCompleter {
 
             case "nha", "house" -> {
                 if (args.length < 2) {
-                    player.sendMessage(Component.text("Dùng: /bot nha <co_ban|biet_thu|hien_dai|lau_dai|cao|shiba|cam_trai>", NamedTextColor.YELLOW));
+                    player.sendMessage(Component.text("Dùng: /bot nha <co_ban|biet_thu|hien_dai|lau_dai|cao|shiba|cam_trai|biet_thu_hien_dai|nha_go_co_dien|nha_tren_cay>", NamedTextColor.YELLOW));
                     return true;
                 }
                 switch (args[1].toLowerCase()) {
@@ -63,7 +64,10 @@ public class BotCommand implements CommandExecutor, TabCompleter {
                     case "cao", "fox" -> botManager.startBuildTask(player, "nha_cao");
                     case "shiba", "cho" -> botManager.startBuildTask(player, "nha_shiba");
                     case "cam_trai", "camtrai" -> botManager.startBuildTask(player, "nha_cam_trai");
-                    default -> player.sendMessage(Component.text("Mẫu hỗ trợ: co_ban, biet_thu, hien_dai, lau_dai, cao, shiba, cam_trai", NamedTextColor.RED));
+                    case "biet_thu_hien_dai", "16x16" -> botManager.startBuildTask(player, "biet_thu_hien_dai");
+                    case "nha_go_co_dien", "co_dien", "chu_l" -> botManager.startBuildTask(player, "nha_go_co_dien");
+                    case "nha_tren_cay", "tren_cay", "trencay", "treehouse" -> botManager.startBuildTask(player, "nha_tren_cay");
+                    default -> player.sendMessage(Component.text("Mẫu hỗ trợ: co_ban, biet_thu, hien_dai, lau_dai, cao, shiba, cam_trai, biet_thu_hien_dai, nha_go_co_dien, nha_tren_cay", NamedTextColor.RED));
                 }
             }
 
@@ -75,7 +79,7 @@ public class BotCommand implements CommandExecutor, TabCompleter {
                 int amount = 64;
                 if (args.length >= 3) {
                     if (args[2].equalsIgnoreCase("full") || args[2].equalsIgnoreCase("day")) {
-                        amount = 3456; // Đầy trọn 54 ô rương đôi (54 x 64)
+                        amount = 3456;
                     } else {
                         try {
                             amount = Math.min(3456, Math.max(1, Integer.parseInt(args[2])));
@@ -123,9 +127,9 @@ public class BotCommand implements CommandExecutor, TabCompleter {
     private void sendHelp(Player player) {
         player.sendMessage(Component.text("=== LỆNH THỢ XÂY AI 2.0 (/bot) ===", NamedTextColor.GOLD));
         player.sendMessage(Component.text("/bot goi", NamedTextColor.AQUA).append(Component.text(" - Triệu hồi NPC Thợ Xây (Rương đôi 54 ô)", NamedTextColor.GRAY)));
-        player.sendMessage(Component.text("/bot nha <co_ban|biet_thu|hien_dai|lau_dai|cao|shiba|cam_trai>", NamedTextColor.AQUA).append(Component.text(" - Xây nhà ngay lập tức", NamedTextColor.GRAY)));
-        player.sendMessage(Component.text("/bot farm <lua|mia|quai>", NamedTextColor.AQUA).append(Component.text(" - Xây farm tự động ngay lập tức", NamedTextColor.GRAY)));
-        player.sendMessage(Component.text("/bot dao <kc|sat|nether|luc_bao|vang|...> [số|full]", NamedTextColor.AQUA).append(Component.text(" - Đào quặng tới đầy rương đôi", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot nha <co_ban|biet_thu|hien_dai|lau_dai|cao|shiba|cam_trai|biet_thu_hien_dai|nha_go_co_dien|nha_tren_cay>", NamedTextColor.AQUA).append(Component.text(" - Xây nhà ngay", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot farm <lua|mia|quai>", NamedTextColor.AQUA).append(Component.text(" - Xây farm tự động ngay", NamedTextColor.GRAY)));
+        player.sendMessage(Component.text("/bot dao <kc|sat|nether|luc_bao|vang|...> [số|full]", NamedTextColor.AQUA).append(Component.text(" - Đào quặng đầy rương đôi", NamedTextColor.GRAY)));
         player.sendMessage(Component.text("/bot tui | /bot dung | /bot duoi", NamedTextColor.AQUA).append(Component.text(" - Mở rương đôi / Dừng / Cho nghỉ", NamedTextColor.GRAY)));
     }
 
@@ -138,7 +142,7 @@ public class BotCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2) {
             return switch (args[0].toLowerCase()) {
                 case "farm" -> List.of("lua", "mia", "quai");
-                case "nha" -> List.of("co_ban", "biet_thu", "hien_dai", "lau_dai", "cao", "shiba", "cam_trai");
+                case "nha" -> List.of("co_ban", "biet_thu", "hien_dai", "lau_dai", "cao", "shiba", "cam_trai", "biet_thu_hien_dai", "nha_go_co_dien", "nha_tren_cay");
                 case "dao" -> List.of("kc", "sat", "nether", "luc_bao", "vang", "than", "dong", "da_do", "ngoc_luu_ly", "thach_anh", "hac_dien_thach", "go", "da", "cat");
                 default -> List.of();
             };
