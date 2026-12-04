@@ -10,7 +10,7 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
-import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Villager;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -133,7 +133,7 @@ public class BuildClearManager {
         }
 
         stopTask(playerId);
-        LivingEntity npc = session.npc;
+        Villager npc = session.npc;
         Inventory npcInventory = session.storage;
 
         if (npc.getEquipment() != null) {
@@ -212,7 +212,7 @@ public class BuildClearManager {
         Collections.reverse(states);
 
         stopTask(playerId);
-        LivingEntity npc = session.npc;
+        Villager npc = session.npc;
         Inventory npcInventory = session.storage;
 
         if (npc.getEquipment() != null) {
@@ -272,7 +272,7 @@ public class BuildClearManager {
         return true;
     }
 
-    private void breakBlockWithEffect(LivingEntity npc, Block block, Inventory npcInventory) {
+    private void breakBlockWithEffect(Villager npc, Block block, Inventory npcInventory) {
         Location center = block.getLocation().add(0.5, 0.5, 0.5);
 
         npc.swingMainHand();
