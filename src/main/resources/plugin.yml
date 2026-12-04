@@ -1,11 +1,15 @@
-name: BuilderBot
-version: 2.0.0
+name: ThoXayNPC
+version: 2.1.0
 main: com.thoxay.BuilderBotPlugin
 api-version: '1.21'
-description: NPC Tho Xay AI tu kiem nguyen lieu, xay farm va xay cong trinh theo mau
+authors: [Huy]
+description: Plugin NPC Tho Xay AI tu dong xay nha, dao khoang san va thao do cong trinh
 
 commands:
   bot:
-    description: Dieu khien NPC Tho Xay AI
-    aliases: [thoxay, builder]
-    usage: /bot <goi|nha|farm|dao|tui|dung|duoi>
+    description: Lenh dieu khien NPC Tho Xay AI
+    usage: /bot <goi|nha|farm|dao|xoa|tui|dung|duoi>
+  xoacongtrinh:
+    description: Ra lenh cho NPC thao do hoac hoan tac cong trinh
+    usage: /xoacongtrinh <pos1|pos2|area|undo|stop|clearpos>
+    aliases: [xct, clearbuild]
